@@ -17,6 +17,9 @@ profiles:
       - eza
       - tree
       - starship
+      - delta
+      - difftastic
+      - lazygit
     configurations:
       - starship-config
       - zsh-lscolors
@@ -29,6 +32,8 @@ profiles:
       - ssh-agent-zshenv
       - ssh-agent-profile
       - gpg-agent-pinentry
+      - git-config
+      - lazygit-config
 
   - name: terminal
     description: Complete terminal, shell history, and agent multiplexer stack (Ghostty, Herdr, Atuin, Zsh, Delta, Difftastic)
@@ -47,10 +52,7 @@ profiles:
       - herdr-core
       - herdr-app
       - zoxide
-      - delta
-      - difftastic
       - tealdeer
-      - lazygit
       - ghostty
       - fonts
     config_groups:
@@ -175,11 +177,8 @@ profiles:
       - herdr
       - atuin
       - zoxide
-      - delta
-      - difftastic
       - tealdeer
       - neovim
-      - lazygit
       - rsync
     configurations:
       - atuin-config

@@ -270,6 +270,30 @@ configurations:
     marker_end: "# <<< arturonavax/env <<<"
     backup: true
 
+  - id: lazygit-config
+    name: Lazygit Configuration
+    group: terminal
+    description: Lazygit UI, diff renderers (Delta, Difftastic), and Neovim integration
+    source: files/lazygit/config.yml
+    target: "~/.config/lazygit/config.yml"
+    targets_by_os:
+      darwin: "~/Library/Application Support/lazygit/config.yml"
+      windows: "~/AppData/Local/lazygit/config.yml"
+    strategy: three_way
+    backup: true
+
+  - id: git-config
+    name: Git Additive Configuration (~/.gitconfig)
+    group: terminal
+    description: Non-destructive additive Git settings (Delta pager, zdiff3, histogram diff, rerere, autoSquash)
+    source: files/git/.gitconfig
+    target: "~/.gitconfig"
+    strategy: marker_block
+    marker_start: "# >>> arturonavax/env >>>"
+    marker_end: "# <<< arturonavax/env <<<"
+    skip_capture: true
+    backup: true
+
   - id: nvim-config
     name: Neovim (LazyVim) Modular Configuration
     group: editor

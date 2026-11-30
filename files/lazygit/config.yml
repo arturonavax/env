@@ -1,0 +1,71 @@
+os:
+  editPreset: nvim
+
+gui:
+  nerdFontsVersion: "3"
+  showFileIcons: true
+  showFileTree: true
+  showPanelJumps: true
+
+  sidePanelWidth: 0.28
+  expandFocusedSidePanel: true
+
+  commitGraphStyle: auto
+  commitHashLength: 8
+  commitAuthorShortLength: 10
+  commitAuthorLongLength: 20
+
+  showBranchCommitHash: true
+  showDivergenceFromBaseBranch: arrowAndNumber
+
+  splitDiff: auto
+  animateExplosion: false
+  switchTabsWithPanelJumpKeys: true
+
+git:
+  diffRenderers:
+    - name: Delta
+      type: stdinFilter
+      command: delta --{{colorScheme}} --paging=never --line-numbers
+
+    - name: Delta Side-by-Side
+      type: stdinFilter
+      command: delta --{{colorScheme}} --paging=never --line-numbers --side-by-side
+
+    - name: Difftastic
+      type: extDiff
+      command: difft --color=always --background={{colorScheme}} --context={{diffContext}}
+
+    - name: Moved Code
+      type: rawGit
+      args:
+        - --color-moved=dimmed-zebra
+
+    - name: Raw Git
+      type: rawGit
+
+  autoFetch: true
+  autoRefresh: true
+  autoDetectExternalChanges: true
+
+  autoForwardBranches: none
+  autoStageResolvedConflicts: false
+
+  diffContextSize: 5
+  ignoreWhitespaceInDiffView: false
+  truncateCopiedCommitHashesTo: 40
+
+  mainBranches:
+    - main
+    - master
+    - develop
+
+  log:
+    order: topo-order
+    showGraph: always
+    showWholeGraph: false
+
+refresher:
+  refreshInterval: 5
+  fetchInterval: 120
+  externalChangeCheckInterval: 2
