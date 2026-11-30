@@ -410,6 +410,34 @@ packages:
           winget: [JesseDuffield.lazygit]
           scoop: [lazygit]
 
+  - id: glow
+    name: Glow
+    category: cli-tools
+    description: Render Markdown on the CLI with pizzazz
+    binary_name: glow
+    ecosystem: Go
+    osv_package: github.com/charmbracelet/glow
+    strategies:
+      - type: github_release
+        github_release:
+          repo: charmbracelet/glow
+          asset_patterns:
+            linux/amd64: "glow_{version}_Linux_x86_64.tar.gz"
+            linux/arm64: "glow_{version}_Linux_arm64.tar.gz"
+            darwin/arm64: "glow_{version}_Darwin_arm64.tar.gz"
+            darwin/amd64: "glow_{version}_Darwin_x86_64.tar.gz"
+            windows/amd64: "glow_{version}_Windows_x86_64.zip"
+            windows/arm64: "glow_{version}_Windows_arm64.zip"
+          binary_in_archive: glow
+          install_to: "~/.local/bin/glow"
+      - type: native
+        packages:
+          pacman: [glow]
+          brew: [glow]
+          pkg: [glow]
+          winget: [charmbracelet.glow]
+          scoop: [glow]
+
   - id: ghostty
     name: Ghostty
     category: terminal
