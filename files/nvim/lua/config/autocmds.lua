@@ -30,8 +30,8 @@ local cursor_group = vim.api.nvim_create_augroup("user_high_visibility_cursor", 
 local function set_cursor_hl()
   local is_light = vim.o.background == "light"
   local hl = is_light
-      and { fg = "#f2f3f7", bg = "#161925", bold = true }
-    or { fg = "#1a1b26", bg = "#7dcfff", bold = true }
+      and { fg = "#ffffff", bg = "#d90429", bold = true }
+    or { fg = "#ffffff", bg = "#ff1e56", bold = true }
   vim.api.nvim_set_hl(0, "Cursor", hl)
   vim.api.nvim_set_hl(0, "lCursor", hl)
   vim.api.nvim_set_hl(0, "TermCursor", hl)
