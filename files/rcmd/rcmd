@@ -4,43 +4,73 @@
 # ==============================================================================
 set -uo pipefail
 
+# Fast path for X11/XFCE: exec cached native C engine with zero extra forks
+if [ $# -ge 1 ]; then
+    case "$1" in
+        -h|--help|help|--status|-s|--sync-xfce|--list|-l|--rebuild) ;;
+        *)
+            if [ "${XDG_SESSION_TYPE:-}" != "wayland" ]; then
+                case "${RCMD_BACKEND:-}" in
+                    ""|x11|xfce)
+                        _self_dir="${BASH_SOURCE[0]%/*}"
+                        [[ "$_self_dir" == "${BASH_SOURCE[0]}" ]] && _self_dir="."
+                        _x11_src="$_self_dir/backends/x11_engine.c"
+                        [ -f "$_x11_src" ] || _x11_src="$HOME/.local/lib/rcmd/backends/x11_engine.c"
+                        _x11_cache="${XDG_CACHE_HOME:-$HOME/.cache}/rcmd/rcmd-x11"
+                        if [[ -x "$_x11_cache" && -f "$_x11_src" && "$_x11_cache" -nt "$_x11_src" ]]; then
+                            exec "$_x11_cache" --dispatch "$@"
+                        fi
+                        ;;
+                esac
+            fi
+            ;;
+    esac
+fi
+
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 find_config() {
+    CONFIG_FILE=""
     if [ -n "${RCMD_CONFIG:-}" ] && [ -f "$RCMD_CONFIG" ]; then
-        echo "$RCMD_CONFIG"
+        CONFIG_FILE="$RCMD_CONFIG"
         return 0
     fi
     local xdg_config="${XDG_CONFIG_HOME:-$HOME/.config}/rcmd/rcmd.conf"
     if [ -f "$xdg_config" ]; then
-        echo "$xdg_config"
+        CONFIG_FILE="$xdg_config"
         return 0
     fi
     if [ -f "$HOME/.config/rcmd.conf" ]; then
-        echo "$HOME/.config/rcmd.conf"
+        CONFIG_FILE="$HOME/.config/rcmd.conf"
         return 0
     fi
     if [ -f "$SCRIPT_DIR/rcmd.conf" ]; then
-        echo "$SCRIPT_DIR/rcmd.conf"
+        CONFIG_FILE="$SCRIPT_DIR/rcmd.conf"
         return 0
     fi
     return 1
 }
 
-CONFIG_FILE="$(find_config 2>/dev/null || echo "")"
+CONFIG_FILE=""
+find_config 2>/dev/null || true
 export CONFIG_FILE
 
 rcmd_launch() {
     local cmd="$1"
     flock -u 9 2>/dev/null || true
     exec 9>&- 2>/dev/null || true
-    nohup bash -c "$cmd" </dev/null >/dev/null 2>&1 &
+    if command -v setsid >/dev/null 2>&1; then
+        setsid -f bash -c "$cmd" </dev/null >/dev/null 2>&1
+    else
+        nohup bash -c "$cmd" </dev/null >/dev/null 2>&1 &
+    fi
 }
 export -f rcmd_launch
 
 detect_backend() {
+    DETECTED_BACKEND=""
     if [ -n "${RCMD_BACKEND:-}" ]; then
-        echo "$RCMD_BACKEND"
+        DETECTED_BACKEND="$RCMD_BACKEND"
         return 0
     fi
     local session="${XDG_SESSION_TYPE:-}"
@@ -48,43 +78,43 @@ detect_backend() {
 
     if [ "$session" = "wayland" ]; then
         if [[ "$desktop" =~ [Hh]yprland ]]; then
-            echo "hyprland"
+            DETECTED_BACKEND="hyprland"
         elif [[ "$desktop" =~ [Ss]way ]]; then
-            echo "sway"
+            DETECTED_BACKEND="sway"
         elif [[ "$desktop" =~ [Gg][Nn][Oo][Mm][Ee] ]]; then
-            echo "gnome"
+            DETECTED_BACKEND="gnome"
         elif [[ "$desktop" =~ [Kk][Dd][Ee] ]]; then
-            echo "kwin"
+            DETECTED_BACKEND="kwin"
         elif command -v hyprctl >/dev/null 2>&1; then
-            echo "hyprland"
+            DETECTED_BACKEND="hyprland"
         elif command -v swaymsg >/dev/null 2>&1; then
-            echo "sway"
+            DETECTED_BACKEND="sway"
         else
-            echo "gnome"
+            DETECTED_BACKEND="gnome"
         fi
     else
-        echo "x11"
+        DETECTED_BACKEND="x11"
     fi
 }
 
 load_backend() {
     local backend="$1"
     local backend_loaded=0
-    local user_lib="$HOME/.local/lib/rcmd/backends/${backend}.sh"
     local local_lib="${SCRIPT_DIR}/backends/${backend}.sh"
+    local user_lib="$HOME/.local/lib/rcmd/backends/${backend}.sh"
 
-    if [ -f "$user_lib" ]; then
-        # shellcheck source=/dev/null
-        source "$user_lib"
-        backend_loaded=1
-    elif [ -f "$local_lib" ]; then
+    if [ -f "$local_lib" ]; then
         # shellcheck source=/dev/null
         source "$local_lib"
+        backend_loaded=1
+    elif [ -f "$user_lib" ]; then
+        # shellcheck source=/dev/null
+        source "$user_lib"
         backend_loaded=1
     fi
 
     if [ "$backend_loaded" -eq 0 ] || ! declare -f "rcmd_backend_${backend}" >/dev/null 2>&1; then
-        echo "Error: Backend '$backend' no pudo ser cargado o tiene errores de sintaxis." >&2
+        echo "Error: Backend '$backend' could not be loaded or has syntax errors." >&2
         exit 1
     fi
 }
@@ -120,6 +150,16 @@ lookup_key_in_config() {
     return 1
 }
 
+rebuild_x11_engine() {
+    load_backend "x11"
+    if rcmd_x11_build 1; then
+        echo "Native X11 engine built: $(rcmd_x11_cache_bin)"
+        return 0
+    fi
+    echo "Warning: Native X11 engine build failed (no compiler?); Python fallback remains available." >&2
+    return 1
+}
+
 sync_xfce() {
     local rcmd_path
     rcmd_path="$(command -v rcmd || echo "$HOME/.local/bin/rcmd")"
@@ -129,6 +169,7 @@ sync_xfce() {
         local cmd="${rcmd_path} ${letter}"
         xfconf-query -c xfce4-keyboard-shortcuts -p "$prop" -n -t string -s "$cmd"
     done
+    rebuild_x11_engine || true
     echo "Listo. 26 atajos registrados en Xfce."
 }
 
@@ -164,12 +205,27 @@ list_mappings() {
     echo "---------------------------------------------------------------------------------"
 }
 
+x11_engine_status() {
+    local cache_bin="${XDG_CACHE_HOME:-$HOME/.cache}/rcmd/rcmd-x11"
+    local src="${SCRIPT_DIR}/backends/x11_engine.c"
+    [ -f "$src" ] || src="$HOME/.local/lib/rcmd/backends/x11_engine.c"
+
+    if [ -x "$cache_bin" ] && [ -f "$src" ] && [ "$cache_bin" -nt "$src" ]; then
+        echo "native-c (cached: $cache_bin)"
+    elif [ -x "/usr/bin/python3" ] || command -v python3 >/dev/null 2>&1; then
+        echo "python3-ctypes (fallback; run 'rcmd --rebuild' to compile native-c)"
+    else
+        echo "unbuilt (no compiler or python3 detected)"
+    fi
+}
+
 show_status() {
-    local backend
-    backend="$(detect_backend)"
+    local DETECTED_BACKEND=""
+    detect_backend
     echo "rcmd System Status"
     echo "--------------------------------------------------------"
-    echo "Active Backend    : $backend"
+    echo "Active Backend    : $DETECTED_BACKEND"
+    echo "X11 Engine        : $(x11_engine_status)"
     echo "Session Type      : ${XDG_SESSION_TYPE:-unknown}"
     echo "Current Desktop   : ${XDG_CURRENT_DESKTOP:-unknown}"
     echo "Config File       : ${CONFIG_FILE:-Not found (using dynamic fallback only)}"
@@ -191,6 +247,7 @@ Argumentos:
 Opciones:
   --status, -s        Muestra el estado del entorno y backend
   --list, -l          Muestra los mapeos configurados
+  --rebuild           Recompila el motor nativo X11 en caché
   --sync-xfce         Registra a-z en Xfce vía xfconf-query
   -h, --help          Muestra esta ayuda
 EOF
@@ -208,6 +265,7 @@ main() {
         --status|-s)    show_status; exit 0 ;;
         --sync-xfce)    sync_xfce; exit 0 ;;
         --list|-l)      list_mappings; exit 0 ;;
+        --rebuild)      rebuild_x11_engine; exit $? ;;
     esac
 
     local lock_key="${1:-default}"
@@ -220,8 +278,9 @@ main() {
 
     trap 'flock -u 9 2>/dev/null || true; exec 9>&- 2>/dev/null || true' EXIT INT TERM
 
-    local backend
-    backend="$(detect_backend)"
+    local DETECTED_BACKEND=""
+    detect_backend
+    local backend="$DETECTED_BACKEND"
     load_backend "$backend"
 
     if [ $# -ge 2 ]; then

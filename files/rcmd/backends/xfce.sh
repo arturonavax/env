@@ -4,13 +4,14 @@
 # Native window focus and cycling for XFCE4 desktops
 # ==============================================================================
 
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+_xfce_dir="${BASH_SOURCE[0]%/*}"
+[[ "$_xfce_dir" == "${BASH_SOURCE[0]}" ]] && _xfce_dir="."
 
 # Ensure x11 base backend is loaded for EWMH primitives
 if ! declare -f rcmd_backend_x11 >/dev/null 2>&1; then
-    if [ -f "$SCRIPT_DIR/x11.sh" ]; then
+    if [ -f "$_xfce_dir/x11.sh" ]; then
         # shellcheck source=/dev/null
-        source "$SCRIPT_DIR/x11.sh"
+        source "$_xfce_dir/x11.sh"
     elif [ -f "$HOME/.local/lib/rcmd/backends/x11.sh" ]; then
         # shellcheck source=/dev/null
         source "$HOME/.local/lib/rcmd/backends/x11.sh"
@@ -31,6 +32,12 @@ rcmd_backend_xfce() {
 
     # Fallback to direct launch if x11 backend is unavailable
     if [ -n "$cmd" ]; then
-        nohup bash -c "$cmd" >/dev/null 2>&1 &
+        if declare -f rcmd_launch >/dev/null 2>&1; then
+            rcmd_launch "$cmd"
+        else
+            flock -u 9 2>/dev/null || true
+            exec 9>&- 2>/dev/null || true
+            nohup bash -c "$cmd" </dev/null >/dev/null 2>&1 &
+        fi
     fi
 }

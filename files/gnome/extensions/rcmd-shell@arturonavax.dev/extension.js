@@ -249,18 +249,25 @@ export default class RcmdExtension extends Extension {
 
             const activeIndex = matching.findIndex(w => w === focused);
             if (activeIndex >= 0) {
-                const nextIndex = (activeIndex + 1) % matching.length;
-                Main.activateWindow(matching[nextIndex]);
+                const ordered = [...matching].sort((a, b) => a.get_id() - b.get_id());
+                const ordIdx = ordered.findIndex(w => w === focused);
+                const nextIndex = (ordIdx + 1) % ordered.length;
+                Main.activateWindow(ordered[nextIndex]);
             } else {
-                // Coming from another app: raise sister windows behind target (macOS style)
+                // Coming from another app: raise non-minimized same-workspace sister windows behind target
+                const targetWin = matching[0];
+                const targetWs = (typeof targetWin.get_workspace === 'function') ? targetWin.get_workspace() : null;
                 for (let i = matching.length - 1; i > 0; i--) {
                     try {
-                        if (typeof matching[i].raise === 'function') {
-                            matching[i].raise();
+                        const w = matching[i];
+                        if (w.minimized) continue;
+                        if (targetWs && typeof w.get_workspace === 'function' && w.get_workspace() !== targetWs) continue;
+                        if (typeof w.raise === 'function') {
+                            w.raise();
                         }
                     } catch (_) {}
                 }
-                Main.activateWindow(matching[0]);
+                Main.activateWindow(targetWin);
             }
             return true;
         }
@@ -296,18 +303,25 @@ export default class RcmdExtension extends Extension {
 
         const activeIndex = targetAppWindows.findIndex(w => w === focused);
         if (activeIndex >= 0) {
-            const nextIndex = (activeIndex + 1) % targetAppWindows.length;
-            Main.activateWindow(targetAppWindows[nextIndex]);
+            const ordered = [...targetAppWindows].sort((a, b) => a.get_id() - b.get_id());
+            const ordIdx = ordered.findIndex(w => w === focused);
+            const nextIndex = (ordIdx + 1) % ordered.length;
+            Main.activateWindow(ordered[nextIndex]);
         } else {
-            // Raise sister windows behind target
+            // Raise non-minimized same-workspace sister windows behind target
+            const targetWin = targetAppWindows[0];
+            const targetWs = (typeof targetWin.get_workspace === 'function') ? targetWin.get_workspace() : null;
             for (let i = targetAppWindows.length - 1; i > 0; i--) {
                 try {
-                    if (typeof targetAppWindows[i].raise === 'function') {
-                        targetAppWindows[i].raise();
+                    const w = targetAppWindows[i];
+                    if (w.minimized) continue;
+                    if (targetWs && typeof w.get_workspace === 'function' && w.get_workspace() !== targetWs) continue;
+                    if (typeof w.raise === 'function') {
+                        w.raise();
                     }
                 } catch (_) {}
             }
-            Main.activateWindow(targetAppWindows[0]);
+            Main.activateWindow(targetWin);
         }
         return true;
     }

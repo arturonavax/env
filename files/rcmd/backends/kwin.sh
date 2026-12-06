@@ -28,6 +28,12 @@ rcmd_backend_kwin() {
 
     # Fallback to launch
     if [ -n "$cmd" ]; then
-        nohup bash -c "$cmd" >/dev/null 2>&1 &
+        if declare -f rcmd_launch >/dev/null 2>&1; then
+            rcmd_launch "$cmd"
+        else
+            flock -u 9 2>/dev/null || true
+            exec 9>&- 2>/dev/null || true
+            nohup bash -c "$cmd" </dev/null >/dev/null 2>&1 &
+        fi
     fi
 }

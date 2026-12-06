@@ -122,7 +122,13 @@ rcmd_backend_gnome() {
         fi
 
         if [ "$is_running" -eq 0 ]; then
-            nohup bash -c "$cmd" >/dev/null 2>&1 &
+            if declare -f rcmd_launch >/dev/null 2>&1; then
+                rcmd_launch "$cmd"
+            else
+                flock -u 9 2>/dev/null || true
+                exec 9>&- 2>/dev/null || true
+                nohup bash -c "$cmd" </dev/null >/dev/null 2>&1 &
+            fi
         else
             if command -v notify-send >/dev/null 2>&1; then
                 notify-send "rcmd (GNOME)" "Extensión instalada. Cierra e inicia sesión una vez en GNOME para activar el enfoque nativo en Wayland." -u low 2>/dev/null || true

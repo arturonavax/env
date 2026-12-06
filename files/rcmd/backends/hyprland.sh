@@ -12,11 +12,24 @@ rcmd_backend_hyprland() {
     local match_mode="${4:-class}"
 
     if ! command -v hyprctl >/dev/null 2>&1; then
-        [ -n "$cmd" ] && nohup bash -c "$cmd" >/dev/null 2>&1 &
+        if [ -n "$cmd" ]; then
+            if declare -f rcmd_launch >/dev/null 2>&1; then
+                rcmd_launch "$cmd"
+            else
+                flock -u 9 2>/dev/null || true
+                exec 9>&- 2>/dev/null || true
+                nohup bash -c "$cmd" </dev/null >/dev/null 2>&1 &
+            fi
+        fi
         return 0
     fi
 
-    python3 -c "
+    local py_bin="python3"
+    [ -x "/usr/bin/python3" ] && py_bin="/usr/bin/python3"
+    flock -u 9 2>/dev/null || true
+    exec 9>&- 2>/dev/null || true
+
+    "$py_bin" -c "
 import json, subprocess, sys, re
 
 key = sys.argv[1].lower()
@@ -56,7 +69,7 @@ elif key:
             parts = re.split(r' [—\-] ', title)
             candidates.append(parts[-1].strip())
         else:
-            clean_title = re.sub(r'^\([0-9]+\+?\)[[:space:]]*', '', title)
+            clean_title = re.sub(r'^\([0-9]+\+?\)\s*', '', title)
             candidates.extend(clean_title.split())
 
         if any(cand.startswith(key) for cand in candidates if cand):
@@ -69,7 +82,15 @@ elif key:
 
 if not matched:
     if cmd:
-        subprocess.Popen(cmd, shell=True)
+        subprocess.Popen(
+            cmd,
+            shell=True,
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            start_new_session=True,
+            close_fds=True,
+        )
     sys.exit(0)
 
 addrs = [c.get('address') for c in matched]
