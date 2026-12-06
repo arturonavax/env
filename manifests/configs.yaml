@@ -91,6 +91,30 @@ configurations:
     strategy: directory_sync
     backup: true
 
+  - id: herdr-app-mod-resize-mode
+    name: Herdr App Resize Mode Mod
+    group: terminal
+    description: Keyboard-driven pane resize mode overlay mod for Herdr App
+    source: files/herdr-app/mods/resize-mode
+    target: "~/.config/herdr-app/mods/resize-mode"
+    targets_by_os:
+      windows: "~/AppData/Roaming/herdr-app/mods/resize-mode"
+    os: [linux, darwin, windows]
+    strategy: directory_sync
+    backup: true
+
+  - id: herdr-app-mod-copy-mode
+    name: Herdr App Copy/Select Mode Mod
+    group: terminal
+    description: Keyboard-driven terminal selection and copy mode overlay mod for Herdr App
+    source: files/herdr-app/mods/copy-mode
+    target: "~/.config/herdr-app/mods/copy-mode"
+    targets_by_os:
+      windows: "~/AppData/Roaming/herdr-app/mods/copy-mode"
+    os: [linux, darwin, windows]
+    strategy: directory_sync
+    backup: true
+
   - id: atuin-config
     name: Atuin Offline SQLite History Configuration
     group: terminal

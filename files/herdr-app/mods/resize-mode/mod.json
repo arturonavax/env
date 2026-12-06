@@ -1,0 +1,8 @@
+{
+  "place": "none",
+  "title": "Resize Mode",
+  "overlay": { "kind": "popup", "at": "bottom", "offset": 20, "width": 460, "height": 44 },
+  "palette": [
+    { "title": "Resize Mode", "command": "mod.open", "args": { "name": "resize-mode" }, "words": "pane resize" }
+  ]
+}
