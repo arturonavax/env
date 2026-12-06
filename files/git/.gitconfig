@@ -31,3 +31,17 @@
 [push]
     default = simple
     autoSetupRemote = true
+
+[color]
+    ui = auto
+
+[color "status"]
+    added = green
+    changed = red
+    untracked = red
+    deleted = red
+    updated = green
+    unmerged = yellow bold
+    branch = cyan bold
+    localBranch = cyan bold
+    remoteBranch = magenta

@@ -9,7 +9,7 @@ font-size = 13
 
 # --- Apariencia ---
 theme = "light:TokyoNight Day,dark:TokyoNight Night"
-minimum-contrast = 4.5
+minimum-contrast = 3
 
 background-opacity = 0.97
 background-blur-radius = 0
@@ -19,7 +19,7 @@ window-padding-balance = true
 # window-colorspace = "display-p3" # Exclusivo de macOS (Metal Wide Color)
 
 # Ajuste de grises para comentarios y texto secundario
-palette = 8=#808080
+palette = 8=#68729b
 palette = 0=#404040
 
 # --- Rendimiento y Comportamiento ---

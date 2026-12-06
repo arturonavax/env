@@ -40,6 +40,7 @@ vim.api.nvim_create_autocmd({ "ColorScheme", "VimEnter" }, {
   group = cursor_group,
   callback = set_cursor_hl,
 })
+set_cursor_hl()
 vim.api.nvim_create_autocmd("VimLeave", {
   group = cursor_group,
   callback = function()

@@ -1,14 +1,14 @@
-local function initial_colorscheme()
+local function read_initial_mode()
   local mode_file = (vim.env.HOME or vim.uv.os_homedir()) .. "/.theme_mode"
   local f = io.open(mode_file, "r")
   if f then
     local mode = (f:read("*l") or ""):gsub("%s+", "")
     f:close()
     if mode == "light" then
-      return "tokyonight-day"
+      return "light"
     end
   end
-  return "tokyonight-night"
+  return "dark"
 end
 
 return {
@@ -37,7 +37,11 @@ return {
   {
     "LazyVim/LazyVim",
     opts = {
-      colorscheme = initial_colorscheme,
+      colorscheme = function()
+        local mode = read_initial_mode()
+        vim.o.background = mode
+        vim.cmd.colorscheme(mode == "light" and "tokyonight-day" or "tokyonight-night")
+      end,
     },
   },
 }

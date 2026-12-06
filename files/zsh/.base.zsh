@@ -295,6 +295,8 @@ if (( $+commands[atuin] )); then
 fi
 
 [[ -f /etc/zsh_command_not_found ]] && source /etc/zsh_command_not_found
+# Subtle theme-aware autosuggestion placeholder (tracks active terminal ANSI color 8)
+export ZSH_AUTOSUGGEST_HIGHLIGHT_STYLE='fg=8'
 _anx_source_first_plugin \
     "${HOME}/.zsh/zsh-autosuggestions/zsh-autosuggestions.zsh" \
     "/opt/homebrew/share/zsh-autosuggestions/zsh-autosuggestions.zsh" \

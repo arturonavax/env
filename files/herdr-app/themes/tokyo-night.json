@@ -4,8 +4,8 @@
   "selection": "#283457",
   "cursor": "#f7768e",
   "ansi": [
-    "#404040", "#db4b4b", "#9ece6a", "#e0af68", "#7aa2f7", "#bb9af7", "#7dcfff", "#a9b1d6",
-    "#808080", "#db4b4b", "#9ece6a", "#e0af68", "#7aa2f7", "#bb9af7", "#7dcfff", "#c0caf5"
+    "#414868", "#f25f5c", "#9ece6a", "#e0af68", "#7aa2f7", "#bb9af7", "#7dcfff", "#a9b1d6",
+    "#626c96", "#ff6b6b", "#b9f27c", "#e0af68", "#7aa2f7", "#bb9af7", "#7dcfff", "#c0caf5"
   ],
   "colors": {
     "accent": "#f7768e"
