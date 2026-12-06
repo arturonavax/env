@@ -41,6 +41,8 @@ SwapUsedLimit=85%
 DefaultMemoryPressureLimit=60%
 DefaultMemoryPressureDurationSec=20s
 EOF
+systemctl unmask systemd-oomd.service systemd-oomd.socket 2>/dev/null || true
+systemctl daemon-reload
 systemctl enable --now systemd-oomd.service
 echo "    systemd-oomd active: $(systemctl is-active systemd-oomd.service)"
 
