@@ -48,5 +48,12 @@ keybind = control+,=unbind
 
 # --- Estabilidad de I/O y Portapapeles (Linux Kernel 7.x + X11) ---
 async-backend = epoll
+clipboard-read = allow
+clipboard-write = allow
+clipboard-trim-trailing-spaces = true
 keybind = ctrl+shift+c=copy_to_clipboard:plain
+keybind = ctrl+shift+v=paste_from_clipboard
 keybind = copy=copy_to_clipboard:plain
+keybind = paste=paste_from_clipboard
+keybind = ctrl+insert=copy_to_clipboard:plain
+keybind = shift+insert=paste_from_clipboard

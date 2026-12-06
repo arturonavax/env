@@ -67,6 +67,30 @@ configurations:
     strategy: three_way
     backup: true
 
+  - id: herdr-app-settings
+    name: Herdr App Settings Configuration
+    group: terminal
+    description: Herdr App user preferences, theme, font, sounds, and OSC 52 clipboard settings (settings.json)
+    source: files/herdr-app/settings.json
+    target: "~/.config/herdr-app/settings.json"
+    targets_by_os:
+      windows: "~/AppData/Roaming/herdr-app/settings.json"
+    os: [linux, darwin, windows]
+    strategy: three_way
+    backup: true
+
+  - id: herdr-app-themes
+    name: Herdr App Themes Directory
+    group: terminal
+    description: Herdr App custom terminal and UI themes
+    source: files/herdr-app/themes
+    target: "~/.config/herdr-app/themes"
+    targets_by_os:
+      windows: "~/AppData/Roaming/herdr-app/themes"
+    os: [linux, darwin, windows]
+    strategy: directory_sync
+    backup: true
+
   - id: atuin-config
     name: Atuin Offline SQLite History Configuration
     group: terminal

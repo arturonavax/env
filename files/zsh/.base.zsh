@@ -436,11 +436,11 @@ function update() {
 
     function usage_update(){
         echo -e "${c_bold}${c_cyan}[anx::updater]${c_reset} List of update options:"
-        echo -e "  ${c_bold}system${c_reset}  / ${c_yellow}s${c_reset}    - Upgrades operating system packages (apt/dnf/brew)."
-        echo -e "  ${c_bold}tools${c_reset}   / ${c_yellow}t${c_reset}    - Updates toolchains and CLI tools (rustup, pnpm, pipx, pyenv, anx)."
+        echo -e "  ${c_bold}system${c_reset}  / ${c_yellow}s${c_reset}    - Upgrades detected OS package managers (apt/dnf/pacman/aur/zypper/flatpak/snap/brew/mas/softwareupdate)."
+        echo -e "  ${c_bold}tools${c_reset}   / ${c_yellow}t${c_reset}    - Updates detected toolchains and CLI tools (anx, rustup, cargo, pnpm, npm, bun, pipx, uv, herdr, hc, gh, go, pyenv)."
         echo -e "  ${c_bold}rebuild${c_reset} / ${c_yellow}r${c_reset}    - Recompiles/reinstalls global tools with active language runtimes."
         echo -e "  ${c_bold}prune${c_reset}   / ${c_yellow}p${c_reset}    - Safely reviews and cleans orphaned packages/caches."
-        echo -e "  ${c_bold}all${c_reset}     / ${c_yellow}a${c_reset}    - Runs end-to-end upgrade (anx upgrade + tools + system)."
+        echo -e "  ${c_bold}all${c_reset}     / ${c_yellow}a${c_reset}    - Runs end-to-end upgrade (anx upgrade + all detected tools + all detected OS package managers)."
         echo -e "  ${c_bold}help${c_reset}    / ${c_yellow}h${c_reset}    - Displays this helpful explanation."
     }
 
@@ -472,13 +472,6 @@ function update() {
     [[ "$#" -eq 0 ]] && update_system=1
 
     if [[ "$update_all" -eq 1 ]]; then
-        if command -v anx >/dev/null 2>&1; then
-            echo -e "${c_bold}${c_cyan}[anx::updater]${c_reset} Checking for available environment, tool, and package updates..."
-            if anx update --check; then
-                echo -e "\n${c_bold}${c_green}✓ Environment, tools, dotfiles, and packages are fully up to date. No operations needed.${c_reset}\n"
-                return 0
-            fi
-        fi
         update_tools=1
         update_system=1
     fi
@@ -486,7 +479,7 @@ function update() {
     # 1. End-to-end environment & repository synchronization
     if [[ "$update_all" -eq 1 ]] && command -v anx >/dev/null 2>&1; then
         echo -e "\n${c_bold}${c_cyan}── [1/3] ANX Environment & Dotfiles Synchronization ──${c_reset}"
-        anx upgrade
+        anx upgrade || echo -e "  ${c_yellow}!${c_reset} anx upgrade reported an error; continuing with toolchains and OS packages."
     fi
 
     # 2. Toolchain managers & decoupled tools
@@ -494,15 +487,18 @@ function update() {
         echo -e "\n${c_bold}${c_magenta}── [2/3] Toolchain Managers & Personal Tools ──${c_reset}"
 
         if command -v anx >/dev/null 2>&1; then
-            echo -e "  ${c_cyan}•${c_reset} Updating personal CLI tools..."
-            anx tools upgrade 2>/dev/null || true
+            echo -e "  ${c_cyan}•${c_reset} Updating personal CLI tools (anx)..."
+            anx tools upgrade || echo -e "  ${c_yellow}!${c_reset} anx tools upgrade skipped/failed."
         fi
 
         if command -v rustup >/dev/null 2>&1; then
-            echo -e "  ${c_cyan}•${c_reset} Updating Rust toolchain (rustup)..."
-            if ! rustup update stable; then
-                echo -e "  ${c_yellow}!${c_reset} Rustup update skipped (network or DNS resolution unavailable)."
-            fi
+            echo -e "  ${c_cyan}•${c_reset} Updating Rust toolchains (rustup)..."
+            rustup update || echo -e "  ${c_yellow}!${c_reset} rustup update skipped/failed."
+        fi
+
+        if command -v cargo >/dev/null 2>&1 && cargo install-update --version >/dev/null 2>&1; then
+            echo -e "  ${c_cyan}•${c_reset} Updating Cargo binaries (cargo-install-update)..."
+            cargo install-update -a || echo -e "  ${c_yellow}!${c_reset} cargo install-update skipped/failed."
         fi
 
         if command -v pnpm >/dev/null 2>&1; then
@@ -512,73 +508,107 @@ function update() {
             [[ -f "$HOME/package.json" ]] && pnpm --dir "$HOME" update --loglevel error 2>/dev/null || true
         fi
 
-        if command -v pipx >/dev/null 2>&1; then
-            echo -e "  ${c_cyan}•${c_reset} Updating Python CLI applications (pipx)..."
-            pipx upgrade-all 2>/dev/null || true
+        if command -v npm >/dev/null 2>&1; then
+            echo -e "  ${c_cyan}•${c_reset} Updating global npm packages..."
+            npm update -g || echo -e "  ${c_yellow}!${c_reset} npm update -g skipped/failed."
         fi
 
-        update-go
-        update-python
+        if command -v bun >/dev/null 2>&1; then
+            echo -e "  ${c_cyan}•${c_reset} Updating Bun..."
+            bun upgrade || echo -e "  ${c_yellow}!${c_reset} bun upgrade skipped/failed."
+        fi
+
+        if command -v pipx >/dev/null 2>&1; then
+            echo -e "  ${c_cyan}•${c_reset} Updating Python CLI applications (pipx)..."
+            pipx upgrade-all || echo -e "  ${c_yellow}!${c_reset} pipx upgrade-all skipped/failed."
+        fi
+
+        if command -v uv >/dev/null 2>&1; then
+            echo -e "  ${c_cyan}•${c_reset} Updating uv & uv tools..."
+            uv self update 2>/dev/null || true
+            uv tool upgrade --all || echo -e "  ${c_yellow}!${c_reset} uv tool upgrade skipped/failed."
+        fi
+
+        if command -v herdr >/dev/null 2>&1; then
+            echo -e "  ${c_cyan}•${c_reset} Updating Herdr TUI (herdr)..."
+            herdr update || echo -e "  ${c_yellow}!${c_reset} herdr update skipped/failed."
+        fi
+
+        if command -v hc >/dev/null 2>&1; then
+            echo -e "  ${c_cyan}•${c_reset} Updating Herdr Core (hc)..."
+            hc update || echo -e "  ${c_yellow}!${c_reset} hc update skipped/failed."
+        fi
+
+        if command -v gh >/dev/null 2>&1; then
+            echo -e "  ${c_cyan}•${c_reset} Updating GitHub CLI extensions (gh)..."
+            gh extension upgrade --all 2>/dev/null || true
+        fi
+
+        update-go || true
+        update-python || true
     fi
 
-    # 3. Operating System packages
+    # 3. Operating System package managers
     if [[ "$update_system" -eq 1 ]]; then
-        echo -e "\n${c_bold}${c_green}── [3/3] Operating System Package Manager ──${c_reset}"
+        echo -e "\n${c_bold}${c_green}── [3/3] Operating System Package Managers ──${c_reset}"
 
         if [[ "$OSTYPE" == linux* ]]; then
             if (( $+commands[apt] )); then
-                local upgradable=0
-                if command -v apt-get >/dev/null 2>&1; then
-                    upgradable=$(apt-get -s upgrade 2>/dev/null | grep -E -o '^[0-9]+ upgraded' | cut -d' ' -f1)
+                echo -e "  ${c_cyan}•${c_reset} Updating APT packages..."
+                if systemctl is-enabled packagekit.service 2>/dev/null | grep -q "masked"; then
+                    sudo systemctl unmask packagekit.service 2>/dev/null || true
                 fi
-
-                if [[ "${upgradable:-0}" -gt 0 || "$update_all" -ne 1 ]]; then
-                    # Silence masked PackageKit D-Bus noise if unit is masked
-                    if systemctl is-enabled packagekit.service 2>/dev/null | grep -q "masked"; then
-                        sudo systemctl unmask packagekit.service 2>/dev/null || true
-                    fi
-
-                    sudo apt update
-                    sudo apt upgrade -y
-                    sudo apt autoclean -y 2>/dev/null || true
-                else
-                    echo -e "  ${c_green}✓${c_reset} System packages are already up to date (0 upgradable)."
-                fi
-            fi
-
-            if (( $+commands[snap] )); then
-                if [[ "$update_all" -ne 1 ]]; then
-                    echo -e "  ${c_cyan}•${c_reset} Refreshing Snap packages..."
-                    sudo snap refresh
-                fi
+                sudo apt update && sudo apt upgrade -y && sudo apt autoclean -y 2>/dev/null || true
             fi
 
             if (( $+commands[dnf] )); then
-                if [[ "$update_all" -ne 1 ]] || dnf check-update -q 2>/dev/null; then
-                    sudo dnf upgrade -y
-                else
-                    echo -e "  ${c_green}✓${c_reset} DNF packages are already up to date."
-                fi
+                echo -e "  ${c_cyan}•${c_reset} Updating DNF packages..."
+                sudo dnf upgrade -y || echo -e "  ${c_yellow}!${c_reset} dnf upgrade failed."
             fi
 
             if (( $+commands[pacman] )); then
-                local arch_updates=0
-                if command -v checkupdates >/dev/null 2>&1; then
-                    arch_updates=$(checkupdates 2>/dev/null | wc -l)
-                fi
-                if [[ "${arch_updates:-0}" -gt 0 || "$update_all" -ne 1 ]]; then
-                    sudo pacman -Syu --noconfirm
-                else
-                    echo -e "  ${c_green}✓${c_reset} Pacman packages are already up to date."
-                fi
+                echo -e "  ${c_cyan}•${c_reset} Updating Pacman packages..."
+                sudo pacman -Syu --noconfirm || echo -e "  ${c_yellow}!${c_reset} pacman -Syu failed."
+            fi
+
+            if (( $+commands[paru] )); then
+                echo -e "  ${c_cyan}•${c_reset} Updating AUR packages (paru)..."
+                paru -Sua --noconfirm || echo -e "  ${c_yellow}!${c_reset} paru update failed."
+            elif (( $+commands[yay] )); then
+                echo -e "  ${c_cyan}•${c_reset} Updating AUR packages (yay)..."
+                yay -Sua --noconfirm || echo -e "  ${c_yellow}!${c_reset} yay update failed."
+            fi
+
+            if (( $+commands[zypper] )); then
+                echo -e "  ${c_cyan}•${c_reset} Updating Zypper packages..."
+                sudo zypper refresh && sudo zypper update -y || echo -e "  ${c_yellow}!${c_reset} zypper update failed."
+            fi
+
+            if (( $+commands[flatpak] )); then
+                echo -e "  ${c_cyan}•${c_reset} Updating Flatpak packages..."
+                flatpak update -y || echo -e "  ${c_yellow}!${c_reset} flatpak update failed."
+            fi
+
+            if (( $+commands[snap] )); then
+                echo -e "  ${c_cyan}•${c_reset} Refreshing Snap packages..."
+                sudo snap refresh || echo -e "  ${c_yellow}!${c_reset} snap refresh failed."
+            fi
+
+            if (( $+commands[brew] )); then
+                echo -e "  ${c_cyan}•${c_reset} Updating Linuxbrew packages..."
+                brew update && brew upgrade && brew cleanup || echo -e "  ${c_yellow}!${c_reset} brew update failed."
             fi
 
         elif [[ "$OSTYPE" == darwin* ]]; then
             if (( $+commands[brew] )); then
-                brew update
-                brew upgrade
-                brew cleanup
+                echo -e "  ${c_cyan}•${c_reset} Updating Homebrew packages..."
+                brew update && brew upgrade && brew cleanup
             fi
+            if (( $+commands[mas] )); then
+                echo -e "  ${c_cyan}•${c_reset} Updating Mac App Store apps (mas)..."
+                mas upgrade || true
+            fi
+            echo -e "  ${c_cyan}•${c_reset} Checking macOS software updates..."
             sudo softwareupdate -i -a
         fi
     fi
@@ -601,7 +631,6 @@ function update() {
 
     echo -e "\n${c_bold}${c_green}✓ Update completed successfully.${c_reset}\n"
 }
-
 # Load theme mode
 [[ -f ~/.theme_mode ]] && export THEME_MODE=$(cat ~/.theme_mode)
 

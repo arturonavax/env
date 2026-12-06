@@ -21,3 +21,12 @@ steps:
     script: apply_wifi_hack.sh
     touches: []
     privileged: true
+  - id: apply-xps13-8gb-and-sandbox
+    name: Apply 8GB RAM OOM/Sysctl Tuning & Antigravity CLI AppArmor Profile
+    description: >-
+      Installs an AppArmor userns profile for Antigravity CLI (agy), enables
+      systemd-oomd for 8GB RAM + zram, deduplicates sysctl memory settings,
+      caps journald usage, and sets Xorg touchpad NaturalScrolling=false (macOS parity).
+    script: apply_system_tuning.sh
+    touches: []
+    privileged: true
