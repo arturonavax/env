@@ -19,8 +19,19 @@ return {
     opts = {
       style = "night",
       light_style = "day",
+      day_brightness = 0.25,
       transparent = false,
       terminal_colors = true,
+      on_colors = function(colors)
+        if vim.o.background == "light" then
+          colors.bg = "#f2f3f7"
+          colors.bg_dark = "#e4e6ee"
+          colors.fg = "#161925"
+          colors.fg_dark = "#2a3147"
+          colors.comment = "#454e6b"
+          colors.fg_gutter = "#454e6b"
+        end
+      end,
     },
   },
   {

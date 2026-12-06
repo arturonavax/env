@@ -9,6 +9,7 @@ font-size = 13
 
 # --- Apariencia ---
 theme = "light:TokyoNight Day,dark:TokyoNight Night"
+minimum-contrast = 4.5
 
 background-opacity = 0.97
 background-blur-radius = 0
