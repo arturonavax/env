@@ -30,6 +30,7 @@ cursor-style = block
 cursor-style-blink = true
 cursor-color = #f7768e
 cursor-text = #1a1b26
+shell-integration-features = no-cursor
 font-feature = []
 window-vsync = false
 scrollback-limit = 10000
