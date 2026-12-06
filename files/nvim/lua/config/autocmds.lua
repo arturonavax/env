@@ -24,3 +24,21 @@ vim.api.nvim_create_autocmd({ "BufReadPost", "BufNewFile", "LspAttach" }, {
     end
   end,
 })
+
+-- High-contrast blinking block cursor across colorschemes and terminal restore on exit
+local cursor_group = vim.api.nvim_create_augroup("user_high_visibility_cursor", { clear = true })
+local function set_cursor_hl()
+  vim.api.nvim_set_hl(0, "Cursor", { fg = "#1a1b26", bg = "#f7768e", bold = true })
+  vim.api.nvim_set_hl(0, "lCursor", { fg = "#1a1b26", bg = "#f7768e", bold = true })
+  vim.api.nvim_set_hl(0, "TermCursor", { fg = "#1a1b26", bg = "#f7768e", bold = true })
+end
+vim.api.nvim_create_autocmd({ "ColorScheme", "VimEnter" }, {
+  group = cursor_group,
+  callback = set_cursor_hl,
+})
+vim.api.nvim_create_autocmd("VimLeave", {
+  group = cursor_group,
+  callback = function()
+    io.write("\027[1 q")
+  end,
+})

@@ -53,6 +53,7 @@ vim.g.python3_host_prog = vim.fn.exepath("python3")
 
 -- Desactiva la línea del cursor durante renders pesados o en general
 vim.opt.cursorline = false
+vim.opt.guicursor = "n-v-c-sm-i-ci-ve-r-cr-o:block-blinkwait500-blinkoff400-blinkon400-Cursor/lCursor"
 
 -- Reduce la frecuencia de sondeo de eventos de actualización en idle (por defecto 4000ms)
 vim.opt.updatetime = 250

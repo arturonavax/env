@@ -974,6 +974,12 @@ __notify_precmd() {
 add-zsh-hook preexec __notify_preexec 2>/dev/null || :
 add-zsh-hook precmd __notify_precmd 2>/dev/null || :
 
+# Force blinking block cursor (DECSCUSR 1) across Ghostty, Herdr App, and remote sessions
+__cursor_blinking_block() {
+    [[ -t 1 ]] && printf '\e[1 q'
+}
+add-zsh-hook precmd __cursor_blinking_block 2>/dev/null || :
+
 ## Compile Zsh startup files to word-code (.zwc) for ultra-fast startup
 zcompile-all() {
     local file
