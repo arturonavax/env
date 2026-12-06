@@ -2,10 +2,10 @@
   "background": "#1a1b26",
   "foreground": "#c0caf5",
   "selection": "#283457",
-  "cursor": "#ff1e56",
+  "cursor": "#f7768e",
   "ansi": [
-    "#404040", "#f7768e", "#9ece6a", "#e0af68", "#7aa2f7", "#bb9af7", "#7dcfff", "#a9b1d6",
-    "#808080", "#f7768e", "#9ece6a", "#e0af68", "#7aa2f7", "#bb9af7", "#7dcfff", "#c0caf5"
+    "#404040", "#db4b4b", "#9ece6a", "#e0af68", "#7aa2f7", "#bb9af7", "#7dcfff", "#a9b1d6",
+    "#808080", "#db4b4b", "#9ece6a", "#e0af68", "#7aa2f7", "#bb9af7", "#7dcfff", "#c0caf5"
   ],
   "colors": {
     "accent": "#f7768e"
