@@ -652,6 +652,10 @@ function lighttheme() {
     if [[ -f ~/.config/ghostty/auto/theme.ghostty ]]; then
         echo "theme = TokyoNight Day" > ~/.config/ghostty/auto/theme.ghostty
     fi
+
+    if command -v herdr-app >/dev/null 2>&1; then
+        herdr-app do app.theme --name tokyo-night-day >/dev/null 2>&1 || true
+    fi
 }
 
 alias li=lighttheme
@@ -673,6 +677,10 @@ function darktheme() {
 
     if [[ -f ~/.config/ghostty/auto/theme.ghostty ]]; then
         echo "theme = TokyoNight Night" > ~/.config/ghostty/auto/theme.ghostty
+    fi
+
+    if command -v herdr-app >/dev/null 2>&1; then
+        herdr-app do app.theme --name tokyo-night >/dev/null 2>&1 || true
     fi
 }
 

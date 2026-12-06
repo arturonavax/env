@@ -1,9 +1,8 @@
 {
   "zoom": 1.0,
-  "appearance": "dark",
-  "theme": "tokyo-night",
-  "colors": {
-    "accent": "#f7768e"
+  "theme": {
+    "light": "tokyo-night-day",
+    "dark": "tokyo-night"
   },
   "font": "MonaspiceNe Nerd Font Mono",
   "font_size": 13,

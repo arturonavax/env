@@ -22,6 +22,32 @@ gui:
   animateExplosion: false
   switchTabsWithPanelJumpKeys: true
 
+  theme:
+    activeBorderColor:
+      - red
+      - bold
+    inactiveBorderColor:
+      - blue
+    searchingActiveBorderColor:
+      - cyan
+      - bold
+    optionsTextColor:
+      - blue
+    selectedLineBgColor:
+      - reverse
+    cherryPickedCommitFgColor:
+      - magenta
+    cherryPickedCommitBgColor:
+      - default
+    markedBaseCommitFgColor:
+      - blue
+    markedBaseCommitBgColor:
+      - yellow
+    unstagedChangesColor:
+      - red
+    defaultFgColor:
+      - default
+
 git:
   diffRenderers:
     - name: Delta
