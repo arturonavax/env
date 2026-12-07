@@ -9,7 +9,7 @@
 
 ## Non-Negotiable Rules
 
-1. **Zero private/sensitive/personal data**: Never commit credentials, tokens, private emails, personal names/paths, or runtime state (`~/.config/herdr/` session files, `.cloudflare/`, `.wrangler/`, `.atl/`).
+1. **Zero private/sensitive/personal data**: Never commit credentials, tokens, private emails, personal names/paths, or runtime state (`~/.config/herdr/` session files, `~/.secrets.sh`, `~/.local/share/nvim/obsidian-vaults.json`, `.cloudflare/`, `.wrangler/`, `.atl/`). Never register `~/.secrets.sh` or `obsidian-vaults.json` as `anx capture` targets in `manifests/configs.yaml`.
 2. **Manifest integrity**: Every `source` in `manifests/configs.yaml` and every script referenced in `manifests/packages/*.yaml` must exist in this repository. Validate with `anx repo verify`.
 3. **Non-destructive aliases**: Never alias POSIX utilities (`grep`, `find`, `cat`, `less`) to modern replacements.
 4. **Dotfile isolation**: `files/herdr/` strictly contains `config.toml`; host `~/.config/herdr/` must remain a real directory.

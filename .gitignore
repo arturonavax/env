@@ -16,3 +16,10 @@ __pycache__/
 .claude/
 bin/
 *.exe
+
+# Local private secrets & registries (never commit or capture)
+.secrets.sh
+*.secrets.sh
+.env.secret
+.env.local
+obsidian-vaults.json

@@ -115,6 +115,52 @@ configurations:
     strategy: directory_sync
     backup: true
 
+  - id: herdr-app-layout-sheet-focus
+    name: Herdr App Sheet Focus Layout
+    group: terminal
+    description: Cloned main layout wired to custom focus mods for active tab, space, and agent indicators
+    source: files/herdr-app/layouts/sheet-focus.json
+    target: "~/.config/herdr-app/layouts/sheet-focus.json"
+    targets_by_os:
+      windows: "~/AppData/Roaming/herdr-app/layouts/sheet-focus.json"
+    os: [linux, darwin, windows]
+    strategy: three_way
+    backup: true
+
+  - id: herdr-app-mod-sheet-tabs-focus
+    name: Herdr App Sheet Tabs Focus Mod
+    group: terminal
+    description: Cloned sheet-tabs mod rendering active tab in bold with bracketed title
+    source: files/herdr-app/mods/sheet-tabs-focus
+    target: "~/.config/herdr-app/mods/sheet-tabs-focus"
+    targets_by_os:
+      windows: "~/AppData/Roaming/herdr-app/mods/sheet-tabs-focus"
+    os: [linux, darwin, windows]
+    strategy: directory_sync
+    backup: true
+
+  - id: herdr-app-mod-sheet-side-focus
+    name: Herdr App Sheet Side Focus Mod
+    group: terminal
+    description: Cloned sheet-side mod rendering active space and active agent in bold with bracketed titles
+    source: files/herdr-app/mods/sheet-side-focus
+    target: "~/.config/herdr-app/mods/sheet-side-focus"
+    targets_by_os:
+      windows: "~/AppData/Roaming/herdr-app/mods/sheet-side-focus"
+    os: [linux, darwin, windows]
+    strategy: directory_sync
+    backup: true
+
+  - id: vicinae-symbolic-icon
+    name: Vicinae Symbolic Tray Icon
+    group: desktop
+    description: Symbolic SVG tray icon for Vicinae so XFCE status tray recolors cleanly in light and dark themes
+    source: files/icons/hicolor/scalable/status/vicinae-symbolic.svg
+    target: "~/.local/share/icons/hicolor/scalable/status/vicinae-symbolic.svg"
+    os: [linux]
+    strategy: three_way
+    backup: true
+
   - id: atuin-config
     name: Atuin Offline SQLite History Configuration
     group: terminal
@@ -164,6 +210,24 @@ configurations:
     strategy: three_way
     backup: true
 
+  - id: zsh-alias
+    name: Zsh Default Aliases (.alias.sh)
+    group: terminal
+    description: Non-destructive marker block of default aliases prepended at top of ~/.alias.sh so user aliases below always win
+    source: files/zsh/.alias.sh
+    target: "~/.alias.sh"
+    os: [linux, darwin]
+    shells: [zsh]
+    strategy: marker_block
+    marker_start: "# >>> arturonavax/env >>>"
+    marker_end: "# <<< arturonavax/env <<<"
+    backup: true
+    post_sync_cmds:
+      -
+        - /usr/bin/python3
+        - -c
+        - 'import pathlib; p = pathlib.Path.home() / ".alias.sh"; m1, m2 = "# >>> arturonavax/env >>>", "# <<< arturonavax/env <<<"; s = p.read_text() if p.exists() else ""; i1 = s.find(m1); i2 = s.find(m2, i1); blk = s[i1:i2+len(m2)] if i1 >= 0 and i2 > i1 else ""; rest = (s[:i1] + s[i2+len(m2):]).strip() if blk else ""; (p.write_text(blk + "\n" + ("\n" + rest + "\n" if rest else "")) if blk and not s.startswith(m1) else None)'
+
   - id: zshrc-loader
     name: Zsh User Loader Block (.zshrc)
     group: terminal
@@ -176,6 +240,11 @@ configurations:
     marker_start: "# >>> arturonavax/env >>>"
     marker_end: "# <<< arturonavax/env <<<"
     backup: true
+    post_sync_cmds:
+      -
+        - sh
+        - -c
+        - 'f="${HOME}/.secrets.sh"; [ -e "$f" ] || (umask 077 && printf "%s\n" "# Local private secrets (chmod 600) — never commit to git or capture with anx" "# Example: export MY_API_KEY=\"...\"" > "$f")'
 
   - id: bash-base
     name: Bash Base Environment (.base.bash)

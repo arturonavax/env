@@ -162,18 +162,18 @@ if (( $+commands[fzf] )) && _anx_source_first_plugin \
     "/usr/local/share/fzf-tab/fzf-tab.plugin.zsh" \
     "/usr/share/zsh/plugins/fzf-tab/fzf-tab.plugin.zsh"; then
 
-    # Paleta canónica sincronizada (10 slots deterministas para grupos)
+    # Paleta canónica sincronizada adaptativa al tema activo (ANSI 16-color)
     local -a ftb_group_palette=(
-        $'\033[38;5;75m'   # 1: Azul celeste (Main porcelain)
-        $'\033[38;5;221m'  # 2: Amarillo cálido (Ancillary manipulator)
-        $'\033[38;5;176m'  # 3: Púrpura / Magenta (Ancillary interrogator)
-        $'\033[38;5;81m'   # 4: Cyan (Plumbing manipulator)
-        $'\033[38;5;204m'  # 5: Coral / Rojo (Plumbing interrogator)
-        $'\033[38;5;114m'  # 6: Verde suave (Plumbing sync)
-        $'\033[38;5;209m'  # 7: Naranja / Durazno (Plumbing sync helper / ancillary)
-        $'\033[38;5;141m'  # 8: Lavanda / Violeta (Foreign / interacting)
-        $'\033[38;5;43m'   # 9: Turquesa
-        $'\033[38;5;211m'  # 10: Rosa
+        $'\033[34m'    # 1: Azul (Main porcelain)
+        $'\033[33m'    # 2: Ámbar/Amarillo (Ancillary manipulator)
+        $'\033[35m'    # 3: Púrpura / Magenta (Ancillary interrogator)
+        $'\033[36m'    # 4: Cyan (Plumbing manipulator)
+        $'\033[31m'    # 5: Rojo (Plumbing interrogator)
+        $'\033[32m'    # 6: Verde (Plumbing sync)
+        $'\033[1;34m'  # 7: Azul bold (Plumbing sync helper / ancillary)
+        $'\033[1;35m'  # 8: Púrpura bold (Foreign / interacting)
+        $'\033[1;36m'  # 9: Cyan bold
+        $'\033[1;31m'  # 10: Rojo bold
     )
 
     # Inyectar la paleta en fzf-tab para que coloree los resultados de la izquierda
@@ -231,16 +231,16 @@ if (( $+commands[fzf] )) && _anx_source_first_plugin \
             # Extraer el color EXACTO que fzf-tab asignó al resultado en la izquierda
             if [[ "$g_idx" =~ ^[0-9]+$ ]]; then
                 local -a palette=(
-                    $"\033[38;5;75m"
-                    $"\033[38;5;221m"
-                    $"\033[38;5;176m"
-                    $"\033[38;5;81m"
-                    $"\033[38;5;204m"
-                    $"\033[38;5;114m"
-                    $"\033[38;5;209m"
-                    $"\033[38;5;141m"
-                    $"\033[38;5;43m"
-                    $"\033[38;5;211m"
+                    $"\033[34m"
+                    $"\033[33m"
+                    $"\033[35m"
+                    $"\033[36m"
+                    $"\033[31m"
+                    $"\033[32m"
+                    $"\033[1;34m"
+                    $"\033[1;35m"
+                    $"\033[1;36m"
+                    $"\033[1;31m"
                 )
                 cat_color="${palette[(( (g_idx - 1) % 10 + 1 ))]}"
             fi
@@ -339,7 +339,6 @@ function transparent() {
     fi
 }
 
-alias tt='transparent'
 
 # Abrir archivos o carpetas visualmente en segundo plano y en silencio (Linux only; preserva /usr/bin/open en macOS)
 if [[ "$OSTYPE" != darwin* ]] && (( $+commands[xdg-open] )); then
@@ -405,7 +404,6 @@ function rebuild-tools() {
         return 1
     fi
 }
-alias rbt=rebuild-tools
 
 ## Safe Suspend & Power Management (macOS & Linux, Xfce/Kepler-aware)
 function safe-suspend() {
@@ -423,8 +421,6 @@ function safe-suspend() {
         fi
     fi
 }
-alias suspend-safe='safe-suspend'
-alias sleep-safe='safe-suspend'
 
 # Update
 function update() {
@@ -633,23 +629,118 @@ function update() {
 
     echo -e "\n${c_bold}${c_green}✓ Update completed successfully.${c_reset}\n"
 }
-# Load theme mode
+# Load theme mode and adaptive CLI color hints
 [[ -f ~/.theme_mode ]] && export THEME_MODE=$(cat ~/.theme_mode)
+export BAT_THEME="ansi"
+if [[ "${THEME_MODE:-dark}" == "light" ]]; then
+    export COLORFGBG="0;15"
+else
+    export COLORFGBG="15;0"
+fi
+
+# Linux desktop theme helpers (XFCE xsettings/xfwm4/panel + GNOME/GTK gsettings + GTK3/4 ini)
+function _anx_pick_theme() {
+    local subdir="$1"
+    shift
+    local cand dir
+    for cand in "$@"; do
+        for dir in "$HOME/.themes" "$HOME/.local/share/themes" "/usr/share/themes"; do
+            if [[ -d "$dir/$cand/$subdir" ]]; then
+                print -r -- "$cand"
+                return 0
+            fi
+        done
+    done
+    print -r -- "$1"
+}
+
+function _anx_pick_icon_theme() {
+    local cand dir
+    for cand in "$@"; do
+        for dir in "$HOME/.icons" "$HOME/.local/share/icons" "/usr/share/icons"; do
+            if [[ -d "$dir/$cand" ]]; then
+                print -r -- "$cand"
+                return 0
+            fi
+        done
+    done
+    print -r -- "$1"
+}
+
+function _anx_update_gtk_ini() {
+    local ini_file="$1"
+    local theme_name="$2"
+    local prefer_dark="$3"
+    local dir="${ini_file:h}"
+    [[ -d "$dir" ]] || mkdir -p "$dir" 2>/dev/null || return 0
+    if [[ ! -f "$ini_file" ]]; then
+        printf '[Settings]\ngtk-theme-name=%s\ngtk-application-prefer-dark-theme=%s\n' "$theme_name" "$prefer_dark" > "$ini_file"
+        return 0
+    fi
+    local tmp_file="${ini_file}.tmp.$$"
+    awk -v theme="$theme_name" -v dark="$prefer_dark" '
+        BEGIN { has_settings=0; saw_theme=0; saw_dark=0 }
+        /^\[Settings\]/ { has_settings=1 }
+        /^gtk-theme-name=/ { $0="gtk-theme-name=" theme; saw_theme=1 }
+        /^gtk-application-prefer-dark-theme=/ { $0="gtk-application-prefer-dark-theme=" dark; saw_dark=1 }
+        { print }
+        END {
+            if (!has_settings) print "[Settings]"
+            if (!saw_theme) print "gtk-theme-name=" theme
+            if (!saw_dark) print "gtk-application-prefer-dark-theme=" dark
+        }
+    ' "$ini_file" > "$tmp_file" && mv -f "$tmp_file" "$ini_file" || rm -f "$tmp_file" 2>/dev/null
+}
+
+function _anx_apply_linux_theme() {
+    local mode="$1"
+    local gtk_theme wm_theme icon_theme color_scheme prefer_dark_bool prefer_dark_int
+
+    if [[ "$mode" == "light" ]]; then
+        gtk_theme="$(_anx_pick_theme "gtk-3.0" "Yaru-red" "Yaru" "Greybird" "Adwaita")"
+        wm_theme="$(_anx_pick_theme "xfwm4" "Yaru" "Greybird" "Default")"
+        icon_theme="$(_anx_pick_icon_theme "Tela-circle-light" "Tela-circle" "Yaru-red" "Yaru" "Adwaita")"
+        color_scheme="prefer-light"
+        prefer_dark_bool="false"
+        prefer_dark_int="0"
+    else
+        gtk_theme="$(_anx_pick_theme "gtk-3.0" "Yaru-red-dark" "Yaru-dark" "Orchis-Dark" "Greybird-dark" "Adwaita-dark")"
+        wm_theme="$(_anx_pick_theme "xfwm4" "Yaru-dark" "Orchis-Dark" "Greybird-dark" "Default")"
+        icon_theme="$(_anx_pick_icon_theme "Tela-circle-dark" "Yaru-red-dark" "Yaru-dark" "Adwaita")"
+        color_scheme="prefer-dark"
+        prefer_dark_bool="true"
+        prefer_dark_int="1"
+    fi
+
+    if (( $+commands[gsettings] )); then
+        gsettings set org.gnome.desktop.interface color-scheme "$color_scheme" 2>/dev/null || true
+        gsettings set org.gnome.desktop.interface gtk-theme "$gtk_theme" 2>/dev/null || true
+        gsettings set org.gnome.desktop.interface icon-theme "$icon_theme" 2>/dev/null || true
+    fi
+
+    if (( $+commands[xfconf-query] )); then
+        xfconf-query -c xsettings -p /Net/ThemeName -n -t string -s "$gtk_theme" 2>/dev/null || true
+        xfconf-query -c xsettings -p /Net/IconThemeName -n -t string -s "$icon_theme" 2>/dev/null || true
+        xfconf-query -c xsettings -p /Gtk/PreferDark -n -t bool -s "$prefer_dark_bool" 2>/dev/null || true
+        xfconf-query -c xfwm4 -p /general/theme -n -t string -s "$wm_theme" 2>/dev/null || true
+        xfconf-query -c xfce4-panel -p /panels/dark-mode -n -t bool -s "$prefer_dark_bool" 2>/dev/null || true
+    fi
+
+    _anx_update_gtk_ini "$HOME/.config/gtk-3.0/settings.ini" "$gtk_theme" "$prefer_dark_int"
+    _anx_update_gtk_ini "$HOME/.config/gtk-4.0/settings.ini" "$gtk_theme" "$prefer_dark_int"
+}
 
 # Light theme mode
 function lighttheme() {
     if [[ "$OSTYPE" == linux* ]]; then
-        if (( $+commands[gsettings] )); then
-            gsettings set org.gnome.desktop.interface color-scheme default
-            gsettings set org.gnome.desktop.interface gtk-theme "Yaru-red"
-        fi
-
+        _anx_apply_linux_theme "light"
     elif [[ "$OSTYPE" == darwin* ]]; then
         osascript -e 'tell app "System Events" to tell appearance preferences to set dark mode to false' &>/dev/null
     fi
 
     echo "light" > ~/.theme_mode
     export THEME_MODE=light
+    export COLORFGBG="0;15"
 
     if [[ -f ~/.config/ghostty/auto/theme.ghostty ]]; then
         echo "theme = TokyoNight Day" > ~/.config/ghostty/auto/theme.ghostty
@@ -660,22 +751,18 @@ function lighttheme() {
     fi
 }
 
-alias li=lighttheme
 
 # Dark mode
 function darktheme() {
     if [[ "$OSTYPE" == linux* ]]; then
-        if (( $+commands[gsettings] )); then
-            gsettings set org.gnome.desktop.interface color-scheme prefer-dark
-            gsettings set org.gnome.desktop.interface gtk-theme "Yaru-red-dark"
-        fi
-
+        _anx_apply_linux_theme "dark"
     elif [[ "$OSTYPE" == darwin* ]]; then
         osascript -e 'tell app "System Events" to tell appearance preferences to set dark mode to true' &>/dev/null
     fi
 
     echo "dark" > ~/.theme_mode
     export THEME_MODE=dark
+    export COLORFGBG="15;0"
 
     if [[ -f ~/.config/ghostty/auto/theme.ghostty ]]; then
         echo "theme = TokyoNight Night" > ~/.config/ghostty/auto/theme.ghostty
@@ -686,7 +773,6 @@ function darktheme() {
     fi
 }
 
-alias da=darktheme
 
 # Copy current path
 function cpath() {
@@ -705,8 +791,6 @@ function flushdns() {
     fi
 }
 
-# Get Public IP
-alias publicip='curl --proto "=https" --tlsv1.2 --silent https://ipinfo.io/ip'
 
 # Get Public IP Geolocation
 function geoip() {
@@ -759,84 +843,6 @@ func main() {
 EOF
 }
 
-# Clear
-alias clear="printf '\33c\e[3J'"
-
-# Print PATH
-alias path='echo "${PATH//:/\n}" | sort'
-
-# Set tools
-## Ripgrep (Preservar grep POSIX nativo; atajo ergonomico para busqueda oculta)
-(( $+commands[rg] )) && alias rgh='rg --hidden'
-
-## Fd (Normalizar nombre de paquete en Debian/Ubuntu sin romper GNU find)
-if (( $+commands[fdfind] )) && (( ! $+commands[fd] )); then
-    alias fd='fdfind'
-fi
-if (( $+commands[fd] )) || (( $+commands[fdfind] )); then
-    alias fdh='fd --hidden'
-fi
-
-## Bat (Normalizar nombre en Debian/Ubuntu sin secuestrar cat o less nativos)
-if (( $+commands[batcat] )) && (( ! $+commands[bat] )); then
-    alias bat='batcat'
-fi
-if (( $+commands[bat] )) || (( $+commands[batcat] )); then
-    alias preview='bat'
-fi
-
-## Difftastic (Diff estructural AST basado en Tree-sitter)
-(( $+commands[difft] )) && alias dft='difft'
-
-## Universal Clipboard Manager (clip / clip-paste)
-alias cb='clip'
-alias copy='clip'
-alias paste='clip-paste'
-
-## aitools (AI Productivity, Quota Management & Automated Workflows Suite)
-if (( $+commands[aitools] )); then
-    alias ait='aitools'
-    # AI Conventional Commit Generator (prefixed with ai- to avoid Git / GitHub alias conflicts)
-    alias ai-commit='aitools commit'
-    alias ai-commit-task='aitools commit --template task'
-    alias ai-commit-repo='aitools commit --template repo'
-    alias ai-commit-detailed='aitools commit --template detailed'
-    alias ai-cm='aitools commit'
-    alias ai-cmk='aitools commit --template task'
-    alias ai-cmr='aitools commit --template repo'
-    alias ai-cmd='aitools commit --template detailed'
-    # AI Pull Request Description Generator
-    alias ai-pr='aitools pr'
-    alias ai-pr-task='aitools pr --template task'
-    alias ai-pr-repo='aitools pr --template repo'
-    alias ai-pr-detailed='aitools pr --template detailed'
-    alias ai-prk='aitools pr --template task'
-    alias ai-prr='aitools pr --template repo'
-    alias ai-prd='aitools pr --template detailed'
-    # AI Utilities
-    alias ai-wake='aitools wake'
-    alias ai-quota='aitools quota'
-    alias ai-llm='aitools llm'
-    # AI System Hardware & Performance Optimizer
-    alias ai-optimize='aitools optimize'
-    alias ai-opt='aitools optimize'
-    alias sysopt='aitools optimize'
-fi
-
-## Eza (Atajos modernos con iconos y clasificacion manteniendo compatibilidad)
-if (( $+commands[eza] )); then
-    alias l='eza --icons --classify=always'
-    alias ll='eza --icons --classify=always -lh'
-    alias la='eza --icons --classify=always -lha'
-    alias lt='eza --icons --classify=always --tree'
-    alias llt='eza --icons --classify=always --tree -lh'
-    alias ls='eza --icons --classify=always'
-else
-    alias ls='ls --color=auto'
-    alias ll='ls --color=auto -l'
-    alias la='ls --color=auto -la'
-fi
-
 ## zoxide
 if (( $+commands[zoxide] )); then
     eval "$(zoxide init zsh)"
@@ -849,12 +855,6 @@ fi
 
 ## GPG TTY
 export GPG_TTY=$(tty 2>/dev/null || echo "")
-
-## Cursor IDE alias (AppImage or system binary)
-if [[ "$(command -v cursor)" == "" && -d "$HOME/Applications" ]]; then
-    cursor_appimage=$(find "$HOME/Applications" -maxdepth 1 -name "Cursor-*.AppImage" 2>/dev/null | head -n 1)
-    [[ -n "$cursor_appimage" ]] && alias cursor="$cursor_appimage --no-sandbox"
-fi
 
 ## Notificaciones automáticas de comandos largos (> 4s) en segundo plano (Ghostty, Herdr, Xfce, tmux)
 zmodload zsh/datetime 2>/dev/null || :
@@ -994,7 +994,7 @@ autoload -Uz add-zle-hook-widget 2>/dev/null && add-zle-hook-widget line-init __
 ## Compile Zsh startup files to word-code (.zwc) for ultra-fast startup
 zcompile-all() {
     local file
-    for file in "${ZDOTDIR:-$HOME}"/.zshrc "${ZDOTDIR:-$HOME}"/.base.zsh "${ZDOTDIR:-$HOME}"/.tools.sh "${ZDOTDIR:-$HOME}"/.lscolors.sh "${ZDOTDIR:-$HOME}"/.zcompdump; do
+    for file in "${ZDOTDIR:-$HOME}"/.zshrc "${ZDOTDIR:-$HOME}"/.base.zsh "${ZDOTDIR:-$HOME}"/.tools.sh "${ZDOTDIR:-$HOME}"/.alias.sh "${ZDOTDIR:-$HOME}"/.lscolors.sh "${ZDOTDIR:-$HOME}"/.zcompdump; do
         if [[ -f "$file" ]]; then
             if [[ ! -f "${file}.zwc" || "$file" -nt "${file}.zwc" ]]; then
                 zcompile "$file" 2>/dev/null && echo "Compiled: ${file}.zwc"
