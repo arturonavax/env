@@ -56,14 +56,24 @@ configurations:
     backup: true
 
   - id: herdr-app-keys
-    name: Herdr App Keybindings Configuration
+    name: Herdr App Keybindings Configuration (Linux/Windows)
     group: terminal
-    description: Herdr App desktop keybindings configuration (keys.json)
+    description: Herdr App desktop keybindings configuration for Linux and Windows (keys.json)
     source: files/herdr-app/keys.json
     target: "~/.config/herdr-app/keys.json"
     targets_by_os:
       windows: "~/AppData/Roaming/herdr-app/keys.json"
-    os: [linux, darwin, windows]
+    os: [linux, windows]
+    strategy: three_way
+    backup: true
+
+  - id: herdr-app-keys-darwin
+    name: Herdr App Keybindings Configuration (macOS)
+    group: terminal
+    description: Herdr App desktop keybindings configuration for macOS with native Command shortcuts (keys.json)
+    source: files/herdr-app/keys.darwin.json
+    target: "~/.config/herdr-app/keys.json"
+    os: [darwin]
     strategy: three_way
     backup: true
 

@@ -218,55 +218,78 @@ export default class CopyMode extends View {
       .on_key_down((e, cx) => {
         const ctrl = Boolean(e.modifiers?.control);
         const shift = Boolean(e.modifiers?.shift);
+        const platform = Boolean(e.modifiers?.platform);
+        const alt = Boolean(e.modifiers?.alt);
         const prev = this.pendingKey;
         this.pendingKey = null;
 
-        if (e.key === "h" || e.key === "left") this._moveBy(0, -1);
-        else if (e.key === "l" || e.key === "right") this._moveBy(0, 1);
-        else if (e.key === "k" || e.key === "up") this._moveBy(-1, 0, true);
-        else if (e.key === "j" || e.key === "down") this._moveBy(1, 0, true);
-        else if (e.key === "w") this._wordNext();
-        else if (e.key === "e") this._wordEnd();
-        else if (e.key === "b") this._wordPrev();
-        else if (e.key === "0" || e.key === "home") {
+        if ((platform && !ctrl && !alt && e.key === "c") || (ctrl && shift && !platform && !alt && e.key === "c")) {
+          if (this.visual || focused()?.selection) {
+            this._yankAndClose();
+          } else {
+            this._exit();
+          }
+          cx.stop_propagation();
+          return;
+        }
+        if ((platform && !ctrl && !alt && e.key === "a") || (ctrl && shift && !platform && !alt && e.key === "a")) {
+          this.visual = "cell";
+          this.anchor = null;
+          run("terminal.select_all", {});
+          cx.notify();
+          cx.stop_propagation();
+          return;
+        }
+        if (platform || alt) {
+          return;
+        }
+
+        if (!ctrl && (e.key === "h" || e.key === "left")) this._moveBy(0, -1);
+        else if (!ctrl && (e.key === "l" || e.key === "right")) this._moveBy(0, 1);
+        else if (!ctrl && (e.key === "k" || e.key === "up")) this._moveBy(-1, 0, true);
+        else if (!ctrl && (e.key === "j" || e.key === "down")) this._moveBy(1, 0, true);
+        else if (!ctrl && e.key === "w") this._wordNext();
+        else if (!ctrl && e.key === "e") this._wordEnd();
+        else if (!ctrl && e.key === "b") this._wordPrev();
+        else if (!ctrl && (e.key === "0" || e.key === "home")) {
           const cur = this._ensureCursor();
           if (cur) this._moveTo(cur.row, 0);
-        } else if (e.key === "^") {
+        } else if (!ctrl && e.key === "^") {
           const cur = this._ensureCursor();
           const { term } = this._termInfo();
           if (cur && term) this._moveTo(cur.row, this._firstNonBlank(this._rowCells(term, cur.row).cols));
-        } else if (e.key === "$" || e.key === "end") {
+        } else if (!ctrl && (e.key === "$" || e.key === "end")) {
           const cur = this._ensureCursor();
           const { term } = this._termInfo();
           if (cur && term) {
             const { cols } = this._rowCells(term, cur.row);
             this._moveTo(cur.row, this._lastNonBlank(cols));
           }
-        } else if (e.key === "g" && shift) {
+        } else if (!ctrl && e.key === "g" && shift) {
           const { total } = this._termInfo();
           if (total > 0) this._moveTo(total - 1, this.desiredCol ?? 0, true);
-        } else if (e.key === "g") {
+        } else if (!ctrl && e.key === "g") {
           if (prev === "g") this._moveTo(0, 0);
           else this.pendingKey = "g";
-        } else if (e.key === "pageup" || e.key === "u" || (ctrl && e.key === "u")) {
+        } else if (e.key === "pageup" || (!ctrl && e.key === "u") || (ctrl && e.key === "u")) {
           const { pageRows } = this._termInfo();
           this._moveBy(-Math.max(1, Math.floor(pageRows / 2)), 0, true);
-        } else if (e.key === "pagedown" || e.key === "d" || (ctrl && e.key === "d")) {
+        } else if (e.key === "pagedown" || (!ctrl && e.key === "d") || (ctrl && e.key === "d")) {
           const { pageRows } = this._termInfo();
           this._moveBy(Math.max(1, Math.floor(pageRows / 2)), 0, true);
-        } else if ((e.key === "h" || e.key === "m" || e.key === "l") && shift) {
+        } else if (!ctrl && (e.key === "h" || e.key === "m" || e.key === "l") && shift) {
           const { total, scroll, pageRows } = this._termInfo();
           const top = scroll ? scroll.offset : Math.max(0, total - pageRows);
           const target = e.key === "h" ? top : e.key === "m" ? top + Math.floor(pageRows / 2) : top + pageRows - 1;
           this._moveTo(target, this.desiredCol ?? 0, true);
-        } else if (e.key === "v" || e.key === "space") {
+        } else if (!ctrl && (e.key === "v" || e.key === "space")) {
           this._toggleVisual(e.key === "v" && shift ? "line" : "cell", cx);
-        } else if (e.key === "a") {
+        } else if (!ctrl && e.key === "a") {
           this.visual = "cell";
           this.anchor = null;
           run("terminal.select_all", {});
           cx.notify();
-        } else if (e.key === "y" || e.key === "enter") {
+        } else if (!ctrl && (e.key === "y" || e.key === "enter")) {
           if (this.visual) {
             this._yankAndClose();
           } else if (e.key === "y" && (shift || prev === "y")) {
@@ -285,7 +308,7 @@ export default class CopyMode extends View {
           } else {
             this._exit();
           }
-        } else if (e.key === "q" || (ctrl && e.key === "c")) {
+        } else if ((!ctrl && e.key === "q") || (ctrl && !shift && !platform && e.key === "c")) {
           this._exit();
         } else {
           return;
