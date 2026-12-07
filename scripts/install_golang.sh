@@ -32,6 +32,9 @@ fcr="\033[0m"
 INSTALL_FLAG=0
 COMPILE_FLAG=0
 INSTALLATION_DIR="/usr/local"
+if [[ "${ANX_NO_SUDO:-0}" == "1" ]] || { [[ ! -w "${INSTALLATION_DIR}" && "${EUID:-$(id -u)}" -ne 0 ]] && ! sudo -n true >/dev/null 2>&1; }; then
+	INSTALLATION_DIR="${HOME}/.local/share"
+fi
 BOOTSTRAP_DIR="${INSTALLATION_DIR}/go-bootstrap"
 API_URL="https://go.dev/dl/?mode=json"
 DL_URL="https://go.dev/dl/"
@@ -190,6 +193,10 @@ install_binary_release() {
 		mkdir -p "${INSTALLATION_DIR}"
 		tar -C "${INSTALLATION_DIR}" -xzf "$tmp_archive"
 		chmod -R a+rX "${INSTALLATION_DIR}/go"
+	elif [[ "${ANX_NO_SUDO:-0}" == "1" ]]; then
+		echo -e "${fcwb}[Golang Installer]: ${fcrb}Cannot write to ${INSTALLATION_DIR} with ANX_NO_SUDO=1.${fcr}" >&2
+		rm -rf "$tmp_dir"
+		return 1
 	else
 		sudo rm -rf "${INSTALLATION_DIR}/go"
 		sudo mkdir -p "${INSTALLATION_DIR}"
@@ -215,24 +222,46 @@ install_from_source() {
 			wget -q "$archive_url" -O "$b_archive"
 		fi
 		verify_go_sha256 "$b_archive" || { rm -rf "$b_tmp"; return 1; }
-		sudo mkdir -p "$BOOTSTRAP_DIR"
-		sudo tar -C "$BOOTSTRAP_DIR" -xzf "$b_archive"
+		if [[ -w "${INSTALLATION_DIR}" || "${EUID:-$(id -u)}" -eq 0 ]]; then
+			mkdir -p "$BOOTSTRAP_DIR"
+			tar -C "$BOOTSTRAP_DIR" -xzf "$b_archive"
+		elif [[ "${ANX_NO_SUDO:-0}" == "1" ]]; then
+			echo -e "${fcwb}[Golang Installer]: ${fcrb}Cannot write bootstrap to ${BOOTSTRAP_DIR} with ANX_NO_SUDO=1.${fcr}" >&2
+			rm -rf "$b_tmp"
+			return 1
+		else
+			sudo mkdir -p "$BOOTSTRAP_DIR"
+			sudo tar -C "$BOOTSTRAP_DIR" -xzf "$b_archive"
+		fi
 		rm -rf "$b_tmp"
 	fi
 
 	local source_repo="${INSTALLATION_DIR}/go"
-	if [[ -d "${source_repo}/.git" ]]; then
-		echo -e "${fcwb}[Golang Installer]: Updating existing Go git clone...${fcr}"
-		sudo git -C "$source_repo" fetch --tags
-		sudo git -C "$source_repo" checkout "$latest_version"
+	if [[ -w "${INSTALLATION_DIR}" || "${EUID:-$(id -u)}" -eq 0 ]]; then
+		if [[ -d "${source_repo}/.git" ]]; then
+			echo -e "${fcwb}[Golang Installer]: Updating existing Go git clone...${fcr}"
+			git -C "$source_repo" fetch --tags
+			git -C "$source_repo" checkout "$latest_version"
+		else
+			echo -e "${fcwb}[Golang Installer]: Cloning Go source repository...${fcr}"
+			rm -rf "$source_repo"
+			git clone --depth 1 --branch "$latest_version" https://go.googlesource.com/go "$source_repo"
+		fi
+		echo -e "${fcwb}[Golang Installer]: Running ./all.bash compilation...${fcr}"
+		env GOROOT_BOOTSTRAP="${BOOTSTRAP_DIR}/go" bash -c "cd '${source_repo}/src' && ./all.bash"
 	else
-		echo -e "${fcwb}[Golang Installer]: Cloning Go source repository...${fcr}"
-		sudo rm -rf "$source_repo"
-		sudo git clone --depth 1 --branch "$latest_version" https://go.googlesource.com/go "$source_repo"
+		if [[ -d "${source_repo}/.git" ]]; then
+			echo -e "${fcwb}[Golang Installer]: Updating existing Go git clone...${fcr}"
+			sudo git -C "$source_repo" fetch --tags
+			sudo git -C "$source_repo" checkout "$latest_version"
+		else
+			echo -e "${fcwb}[Golang Installer]: Cloning Go source repository...${fcr}"
+			sudo rm -rf "$source_repo"
+			sudo git clone --depth 1 --branch "$latest_version" https://go.googlesource.com/go "$source_repo"
+		fi
+		echo -e "${fcwb}[Golang Installer]: Running ./all.bash compilation...${fcr}"
+		sudo env GOROOT_BOOTSTRAP="${BOOTSTRAP_DIR}/go" bash -c "cd '${source_repo}/src' && ./all.bash"
 	fi
-
-	echo -e "${fcwb}[Golang Installer]: Running ./all.bash compilation...${fcr}"
-	sudo env GOROOT_BOOTSTRAP="${BOOTSTRAP_DIR}/go" bash -c "cd '${source_repo}/src' && ./all.bash"
 }
 
 # 3. Version Comparison & Action

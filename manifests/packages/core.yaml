@@ -448,6 +448,15 @@ packages:
           pkg: [jq]
           winget: [jqlang.jq]
           scoop: [jq]
+      - type: github_release
+        when:
+          os: [linux]
+        github_release:
+          repo: jqlang/jq
+          asset_patterns:
+            linux/amd64: "jq-linux-amd64"
+            linux/arm64: "jq-linux-arm64"
+          install_to: "~/.local/bin/jq"
 
   - id: tree
     name: tree
@@ -516,6 +525,15 @@ packages:
           pkg: [direnv]
           winget: [direnv.direnv]
           scoop: [direnv]
+      - type: github_release
+        when:
+          os: [linux]
+        github_release:
+          repo: direnv/direnv
+          asset_patterns:
+            linux/amd64: "direnv.linux-amd64"
+            linux/arm64: "direnv.linux-arm64"
+          install_to: "~/.local/bin/direnv"
 
   - id: shellcheck
     name: ShellCheck
@@ -534,6 +552,16 @@ packages:
           pkg: [shellcheck]
           winget: [koalaman.shellcheck]
           scoop: [shellcheck]
+      - type: github_release
+        when:
+          os: [linux]
+        github_release:
+          repo: koalaman/shellcheck
+          asset_patterns:
+            linux/amd64: "shellcheck-v{version}.linux.x86_64.tar.xz"
+            linux/arm64: "shellcheck-v{version}.linux.aarch64.tar.xz"
+          binary_in_archive: shellcheck
+          install_to: "~/.local/bin/shellcheck"
 
   - id: xclip
     name: xclip

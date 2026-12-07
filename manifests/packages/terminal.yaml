@@ -455,6 +455,7 @@ packages:
           zypper: [ghostty]
           brew: ["--cask", "ghostty"]
       - type: script
+        requires_sudo: true
         when:
           os: [linux]
         depends_on: [curl]

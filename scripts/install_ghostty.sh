@@ -12,6 +12,11 @@ if command -v ghostty >/dev/null 2>&1; then
 	exit 0
 fi
 
+if [ "${ANX_NO_SUDO:-0}" = "1" ] || { [ "$(id -u)" -ne 0 ] && ! command -v sudo >/dev/null 2>&1; }; then
+	echo "Ghostty Linux package installation requires administrator (sudo) privileges (skipped under ANX_NO_SUDO=1)." >&2
+	exit 1
+fi
+
 # 1. Native apt install if available (Ubuntu 26.04+ has official ghostty in universe)
 if command -v apt-get >/dev/null 2>&1; then
 	if sudo DEBIAN_FRONTEND=noninteractive apt-get update -qq && sudo DEBIAN_FRONTEND=noninteractive apt-get install -y ghostty; then

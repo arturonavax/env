@@ -567,7 +567,7 @@ configurations:
       -
         - sh
         - -c
-        - '[ "${ANX_SKIP_OSCONFIG:-0}" = "1" ] && exit 0; script="${HOME}/.local/bin/macos-osconfig"; [ -x "$script" ] || exit 0; if sudo -n true >/dev/null 2>&1; then exec bash "$script"; else exec bash "$script" --no-sudo; fi'
+        - '[ "${ANX_SKIP_OSCONFIG:-0}" = "1" ] && exit 0; script="${HOME}/.local/bin/macos-osconfig"; [ -x "$script" ] || exit 0; if [ "${ANX_NO_SUDO:-0}" != "1" ] && sudo -n true >/dev/null 2>&1; then exec bash "$script"; else exec bash "$script" --no-sudo; fi'
 
   - id: macos-shortcuts
     name: macOS Apple Shortcuts Suite
