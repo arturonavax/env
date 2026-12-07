@@ -19,7 +19,7 @@ window-padding-balance = true
 # window-colorspace = "display-p3" # Exclusivo de macOS (Metal Wide Color)
 
 # Ajuste de grises para comentarios y texto secundario
-palette = 8=#68729b
+palette = 8=#5f6988
 palette = 0=#404040
 
 # --- Rendimiento y Comportamiento ---
