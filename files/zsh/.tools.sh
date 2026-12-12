@@ -104,8 +104,18 @@ if [[ -f "$HOME/.env.local" ]]; then
 	source "$HOME/.env.local"
 fi
 
-# 11. Multi-Platform Clipboard Manager (Wayland, X11, macOS, WSL, Termux)
+# 10b. Remote Clipboard Bridge (Herdr daemon panes -> OSC 52 detection for Codex & TUIs)
+if [[ "${HERDR_ENV:-}" == "1" && -z "${SSH_CONNECTION:-}" ]]; then
+	export SSH_CONNECTION="herdr"
+fi
+
+# 11. Multi-Platform Clipboard Manager (OSC 52, Wayland, X11, macOS, WSL, Termux)
 _detect_clipboard_backend() {
+	local mode="${1:-copy}"
+	if [[ "$mode" == "copy" ]] && { [[ -n "${SSH_CONNECTION:-}" || -n "${SSH_TTY:-}" || "${HERDR_ENV:-}" == "1" ]] && command -v base64 >/dev/null 2>&1; }; then
+		echo "osc52"
+		return 0
+	fi
 	if [[ -n "${WAYLAND_DISPLAY:-}" ]] && command -v wl-copy >/dev/null 2>&1; then
 		echo "wayland"
 		return 0
@@ -150,17 +160,33 @@ _detect_clipboard_backend() {
 	return 1
 }
 
+_osc52_copy() {
+	local payload seq
+	payload="$(base64 | tr -d '\r\n')"
+	if [[ -n "${TMUX:-}" ]]; then
+		seq="$(printf '\033Ptmux;\033\033]52;c;%s\a\033\\' "$payload")"
+	else
+		seq="$(printf '\033]52;c;%s\a' "$payload")"
+	fi
+	if (: >/dev/tty) 2>/dev/null; then
+		printf '%s' "$seq" >/dev/tty
+	else
+		printf '%s' "$seq"
+	fi
+}
+
 clip() {
 	local backend
-	backend="$(_detect_clipboard_backend 2>/dev/null || echo "none")"
+	backend="$(_detect_clipboard_backend copy 2>/dev/null || echo "none")"
 
 	if [[ "$backend" == "none" || -z "$backend" ]]; then
-		echo "clip: [ERROR] No supported clipboard tool found (requires wl-copy, xclip, xsel, pbcopy, clip.exe, or termux-clipboard-set)." >&2
+		echo "clip: [ERROR] No supported clipboard tool found (requires osc52/base64, wl-copy, xclip, xsel, pbcopy, clip.exe, or termux-clipboard-set)." >&2
 		return 1
 	fi
 
 	local -a copy_cmd=()
 	case "$backend" in
+		osc52)   copy_cmd=(_osc52_copy) ;;
 		wayland) copy_cmd=(wl-copy) ;;
 		macos)   copy_cmd=(pbcopy) ;;
 		wsl)     copy_cmd=(clip.exe) ;;
@@ -188,7 +214,7 @@ Usage:
   clip -h, --help      Show this help message
 
 Supported backends:
-  Wayland (wl-copy), X11 (xclip/xsel), macOS (pbcopy), WSL (clip.exe), Termux
+  OSC 52 (SSH/Herdr remote), Wayland (wl-copy), X11 (xclip/xsel), macOS (pbcopy), WSL (clip.exe), Termux
 EOF
 			return 0
 		fi
@@ -235,7 +261,7 @@ EOF
 
 clip-paste() {
 	local backend
-	backend="$(_detect_clipboard_backend 2>/dev/null || echo "none")"
+	backend="$(_detect_clipboard_backend paste 2>/dev/null || echo "none")"
 
 	case "$backend" in
 		wayland) wl-paste ;;

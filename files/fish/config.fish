@@ -11,6 +11,11 @@ if test -d $HOME/.local/bin
     set -gx PATH $HOME/.local/bin $PATH
 end
 
+# Remote Clipboard Bridge (Herdr daemon panes -> OSC 52 detection for Codex & TUIs)
+if test "$HERDR_ENV" = "1"; and not set -q SSH_CONNECTION
+    set -gx SSH_CONNECTION "herdr"
+end
+
 # Core Aliases matching zsh/bash
 if type -q eza
     alias ll="eza -lh --group-directories-first --icons"
