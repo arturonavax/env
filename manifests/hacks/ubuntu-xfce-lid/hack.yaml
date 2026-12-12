@@ -1,0 +1,31 @@
+id: ubuntu-xfce-lid
+name: Lock the session on lid close in Ubuntu Xfce
+category: workstation
+description: Locks the session on lid close, including when connected to power or an external display.
+safe_by_opt_in: true
+match:
+  os: [linux]
+  distros: [ubuntu]
+  desktop_env: [xfce, xubuntu]
+backup_paths:
+  - "~/.config/xfce4/xfconf/xfce-perchannel-xml/xfce4-power-manager.xml"
+  - /etc/systemd/logind.conf.d/70-anx-lid-lock.conf
+steps:
+  - id: set-xfce-lid-lock
+    name: Set Xfce lid actions to lock the session
+    script: apply.sh
+    touches:
+      - "~/.config/xfce4/xfconf/xfce-perchannel-xml/xfce4-power-manager.xml"
+    privileged: false
+  - id: set-logind-lid-lock
+    name: Set the system lid action to lock, including when docked
+    script: apply-logind.sh
+    touches:
+      - /etc/systemd/logind.conf.d/70-anx-lid-lock.conf
+    privileged: true
+  - id: delegate-lid-to-logind
+    name: Use logind when its lid actions are set to lock
+    script: apply.sh
+    touches:
+      - "~/.config/xfce4/xfconf/xfce-perchannel-xml/xfce4-power-manager.xml"
+    privileged: false
