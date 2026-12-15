@@ -1,0 +1,122 @@
+#!/usr/bin/env python3
+"""CLI entrypoint for periph-sync (100% user-space, zero-sudo)."""
+
+from __future__ import annotations
+
+import argparse
+import importlib.util
+import logging
+import sys
+from pathlib import Path
+
+_SELF_DIR = Path(__file__).resolve().parent
+_INSTALLED_LIB = Path.home() / ".local" / "lib" / "periph-sync"
+
+if (_SELF_DIR / "lib" / "__init__.py").is_file():
+    sys.path.insert(0, str(_SELF_DIR))
+elif (_INSTALLED_LIB / "__init__.py").is_file():
+    _spec = importlib.util.spec_from_file_location(
+        "lib",
+        str(_INSTALLED_LIB / "__init__.py"),
+        submodule_search_locations=[str(_INSTALLED_LIB)],
+    )
+    assert _spec is not None and _spec.loader is not None
+    _mod = importlib.util.module_from_spec(_spec)
+    sys.modules["lib"] = _mod
+    _spec.loader.exec_module(_mod)
+
+from lib import __version__
+from lib.config import default_config_path, load_config
+from lib.daemon import run_daemon
+from lib.doctor import run_doctor
+from lib.drivers import create_target_controller
+from lib.lifecycle import disable_service, install_service, service_status, uninstall_service
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(
+        prog="periph-sync",
+        description="Universal, extensible, user-space peripheral channel sync daemon",
+    )
+    parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
+    parser.add_argument("--config", type=Path, default=None, help="Path to config.toml")
+    parser.add_argument("--verbose", action="store_true", help="Enable debug logging")
+
+    sub = parser.add_subparsers(dest="command", required=True)
+
+    p_run = sub.add_parser("run", help="Run the sync daemon")
+    p_run.add_argument(
+        "--role",
+        choices=["full", "signaler"],
+        default=None,
+        help="Override host.role ('signaler' disables outbound target pushes)",
+    )
+
+    p_sw = sub.add_parser("switch", help="Manually push connected target devices to slot 1..3")
+    p_sw.add_argument("slot", type=int, choices=[1, 2, 3], help="Target host slot (1..3)")
+
+    sub.add_parser("doctor", help="Diagnose triggers, targets, permissions, and service status")
+    sub.add_parser("status", help="Show user-space service status")
+
+    p_inst = sub.add_parser("install", help="Idempotently install and enable user-space service (no sudo)")
+    p_inst.add_argument("--dry-run", action="store_true", help="Print planned actions without applying")
+
+    sub.add_parser("disable", help="Stop and disable user-space service without deleting config")
+
+    p_uninst = sub.add_parser("uninstall", help="Stop, disable, and remove user-space service files")
+    p_uninst.add_argument(
+        "--purge-config",
+        action="store_true",
+        help="Also delete user config.toml",
+    )
+
+    args = parser.parse_args(argv)
+    logging.basicConfig(
+        level=logging.DEBUG if args.verbose else logging.INFO,
+        format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
+    )
+
+    cfg = load_config(args.config)
+    cfg_path = args.config or default_config_path()
+
+    if args.command == "run":
+        if args.role:
+            cfg.host.role = args.role
+        return run_daemon(cfg)
+
+    if args.command == "switch":
+        targets = create_target_controller(cfg.targets, role=cfg.host.role)
+        return 0 if targets.switch_to_slot(args.slot) else 1
+
+    if args.command == "doctor":
+        return run_doctor(cfg, config_path=cfg_path)
+
+    if args.command == "status":
+        print(f"periph-sync service: {service_status()}")
+        return 0
+
+    if args.command == "install":
+        tmpl = _SELF_DIR / "config.toml"
+        bin_path = Path(__file__).resolve()
+        if args.dry_run:
+            print(f"Would install user service pointing to {bin_path} (config: {cfg_path}).")
+            return 0
+        for act in install_service(bin_path=bin_path, config_template=tmpl if tmpl.exists() else None, config_path=cfg_path):
+            print(f"  [install] {act}")
+        return 0
+
+    if args.command == "disable":
+        for act in disable_service():
+            print(f"  [disable] {act}")
+        return 0
+
+    if args.command == "uninstall":
+        for act in uninstall_service(purge_config=args.purge_config, config_path=cfg_path):
+            print(f"  [uninstall] {act}")
+        return 0
+
+    return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

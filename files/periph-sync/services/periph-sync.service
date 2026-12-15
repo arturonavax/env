@@ -1,0 +1,12 @@
+[Unit]
+Description=Universal Peripheral Channel Sync Daemon (periph-sync)
+After=bluetooth.target network-online.target
+
+[Service]
+Type=simple
+ExecStart=%h/.local/bin/periph-sync run
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=default.target

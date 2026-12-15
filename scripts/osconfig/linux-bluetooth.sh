@@ -151,7 +151,30 @@ PYEOF
     fi
 fi
 
-# 3. Unblock rfkill and ensure bluetooth.service is enabled/running
+# 3. Ensure non-root user-space access to Logitech HID++ hidraw devices (must run < 73-seat-late.rules for uaccess ACL)
+LEGACY_HIDRAW_RULE="/etc/udev/rules.d/99-logitech-hidraw-uaccess.rules"
+HIDRAW_RULE="/etc/udev/rules.d/70-logitech-hidraw-uaccess.rules"
+HIDRAW_CONTENT='# Allow active logged-in user (uaccess) to send HID++ 2.0 reports to Logitech BT/Bolt devices without sudo
+KERNEL=="hidraw*", KERNELS=="0005:046D:*", MODE="0660", TAG+="uaccess"
+KERNEL=="hidraw*", ATTRS{idVendor}=="046d", MODE="0660", TAG+="uaccess"'
+
+REMOVED_LEGACY=0
+if [ -f "$LEGACY_HIDRAW_RULE" ]; then
+    $SUDO rm -f "$LEGACY_HIDRAW_RULE"
+    REMOVED_LEGACY=1
+fi
+
+if [ "$REMOVED_LEGACY" -eq 1 ] || [ ! -f "$HIDRAW_RULE" ] || [ "$(cat "$HIDRAW_RULE" 2>/dev/null || true)" != "$HIDRAW_CONTENT" ]; then
+    echo "    --> Configuring $HIDRAW_RULE..."
+    printf '%s\n' "$HIDRAW_CONTENT" | $SUDO tee "$HIDRAW_RULE" >/dev/null
+    $SUDO chmod 644 "$HIDRAW_RULE"
+    if command -v udevadm >/dev/null 2>&1; then
+        $SUDO udevadm control --reload-rules
+        $SUDO udevadm trigger --subsystem-match=hidraw || true
+    fi
+fi
+
+# 4. Unblock rfkill and ensure bluetooth.service is enabled/running
 if command -v rfkill >/dev/null 2>&1; then
     $SUDO rfkill unblock bluetooth || true
 fi

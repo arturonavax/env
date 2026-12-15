@@ -1,0 +1,51 @@
+# periph-sync unified configuration (Linux, macOS, Windows)
+# Zero-PII template: replace placeholders locally; never commit real IPs, MACs, or secrets.
+
+[host]
+slot = 1                              # Channel/slot assigned to THIS machine (1, 2, or 3)
+role = "full"                         # "full" | "signaler" (use "signaler" if outbound HID is restricted)
+listen_host = "127.0.0.1"             # Fail-safe loopback; set your LAN or Tailscale/WireGuard IP when adding peers
+listen_port = 47891
+shared_secret = "CHANGE_ME_GENERATE_WITH_OPENSSL_RAND_HEX_32"
+allowed_ips = []                      # Optional extra source IPs; [[peers]] addresses are auto-whitelisted
+cooldown_ms = 2000                    # Anti-loop cooldown after a successful target push
+enable_disconnect_fallback = true     # Autonomous Trigger 2 when peer network is unreachable
+fallback_target_slot = 2              # Target slot for Local Disconnect-Push
+disconnect_grace_ms = 600             # Debounce window (400-800 ms) before disconnect fallback
+peer_ping_timeout_ms = 150            # Max ping wait before skipping asleep peer
+replay_window_sec = 30
+
+# Example peer entries (uncomment and set LAN/Tailscale/WireGuard IPs locally):
+# [[peers]]
+# slot = 2
+# name = "laptop-b"
+# address = "100.64.0.2"
+# port = 47891
+#
+# [[peers]]
+# slot = 3
+# name = "workstation-c"
+# address = "100.64.0.3"
+# port = 47891
+
+# Trigger devices: attaching/detaching any matching device triggers host sync.
+[[triggers]]
+id = "primary-keyboard"
+name_contains = ["Keychron K3", "Keychron"]
+vid_pid_allowlist = ["05ac:024f", "05ac:0250", "3434:*"]
+
+# Target devices: every locally connected target is pushed to the incoming host's slot.
+[[targets]]
+id = "primary-mouse"
+driver = "logitech-hidpp20"
+name_contains = ["MX Master 3S", "MX Master", "Logitech"]
+ble_vid_pid = "046d:b034"
+bolt_vid_pid = "046d:c548"
+preferred_transport = "auto"          # "auto" | "ble" | "bolt"
+hidraw_path = ""                      # Optional explicit /dev/hidrawX override on Linux
+
+# Extensible example: switch a monitor input or USB KVM via custom CLI command
+# [[targets]]
+# id = "monitor-input"
+# driver = "command"
+# command_template = "ddcutil setvcp 60 {slot}"

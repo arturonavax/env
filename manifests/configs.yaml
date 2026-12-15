@@ -605,6 +605,50 @@ configurations:
     strategy: directory_sync
     backup: false
 
+  - id: periph-sync-bin
+    name: Universal Peripheral Channel Sync CLI/Daemon
+    group: osconfig
+    description: User-space cross-platform peripheral channel sync daemon (zero-sudo, extensible triggers and targets)
+    source: files/periph-sync/periph-sync
+    target: "~/.local/bin/periph-sync"
+    os: [linux, darwin]
+    strategy: replace
+    file_mode: "0755"
+    backup: true
+
+  - id: periph-sync-lib
+    name: Universal Peripheral Sync Python Modules
+    group: osconfig
+    description: Cross-platform Python library modules for periph-sync
+    source: files/periph-sync/lib
+    target: "~/.local/lib/periph-sync"
+    os: [linux, darwin, windows]
+    strategy: directory_sync
+    backup: false
+
+  - id: periph-sync-config
+    name: Universal Peripheral Sync Configuration
+    group: osconfig
+    description: Local host/peer/trigger/target configuration for periph-sync (preserved across syncs, never captured)
+    source: files/periph-sync/config.toml
+    target: "~/.config/periph-sync/config.toml"
+    targets_by_os:
+      windows: "~/AppData/Roaming/periph-sync/config.toml"
+    os: [linux, darwin, windows]
+    strategy: preserve
+    skip_capture: true
+    backup: true
+
+  - id: periph-sync-systemd
+    name: Universal Peripheral Sync User Systemd Service
+    group: osconfig
+    description: Systemd user unit for periph-sync daemon on Linux
+    source: files/periph-sync/services/periph-sync.service
+    target: "~/.config/systemd/user/periph-sync.service"
+    os: [linux]
+    strategy: three_way
+    backup: true
+
   # ----------------------------------------------------------------------------
   # Unmaintained IDE Assets (Preserved for existing users without offering purge)
   # ----------------------------------------------------------------------------
