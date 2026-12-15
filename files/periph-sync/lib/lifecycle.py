@@ -28,13 +28,14 @@ def ensure_hid_venv(
     os_name: Optional[str] = None,
     run_system_cmds: bool = True,
 ) -> Optional[str]:
-    """Bootstrap user-space venv with 'hid' on macOS/Windows without sudo."""
+    """Bootstrap user-space venv with 'hidapi' (bundles libhidapi, zero Homebrew/sudo) on macOS/Windows."""
     system = (os_name or platform.system()).lower()
     if system not in ("darwin", "windows") or not run_system_cmds:
         return None
     try:
-        import hid  # type: ignore[import-not-found]  # noqa: F401
-        return None
+        import hid  # type: ignore[import-not-found]
+        if hasattr(hid, "device"):
+            return None
     except ImportError:
         pass
 
@@ -43,21 +44,29 @@ def ensure_hid_venv(
     if not vpy.exists():
         res = subprocess.run([sys.executable, "-m", "venv", str(venv_dir)], check=False, capture_output=True, text=True)
         if res.returncode != 0:
-            return f"hid venv skipped ({res.stderr.strip() or 'venv failed'}); use 'role = \"signaler\"' if needed"
+            return f"hidapi venv skipped ({res.stderr.strip() or 'venv failed'}); use 'role = \"signaler\"' if needed"
 
-    chk = subprocess.run([str(vpy), "-c", "import hid"], check=False, capture_output=True, text=True)
+    chk = subprocess.run(
+        [str(vpy), "-c", "import hid; assert hasattr(hid, 'device')"],
+        check=False,
+        capture_output=True,
+        text=True,
+    )
     if chk.returncode == 0:
         return f"hidapi venv ready ({vpy})"
 
+    # Clean up conflicting 'hid' (pyhidapi) package if previously installed, then install 'hidapi'
+    subprocess.run([str(vpy), "-m", "pip", "uninstall", "-y", "hid"], check=False, capture_output=True, text=True)
     pip_res = subprocess.run(
-        [str(vpy), "-m", "pip", "install", "--quiet", "hid"],
+        [str(vpy), "-m", "pip", "install", "--quiet", "hidapi"],
         check=False,
         capture_output=True,
         text=True,
     )
     if pip_res.returncode == 0:
-        return f"installed 'hid' in user venv ({vpy})"
-    return "could not install 'hid' automatically (run 'brew install hidapi' or set 'role = \"signaler\"')"
+        return f"installed 'hidapi' in user venv ({vpy})"
+    err = pip_res.stderr.strip().splitlines()[-1] if pip_res.stderr.strip() else "pip failed"
+    return f"could not install 'hidapi' automatically ({err}); run 'periph-sync install' online or set 'role = \"signaler\"'"
 
 
 def _linux_unit_path(home: Path) -> Path:

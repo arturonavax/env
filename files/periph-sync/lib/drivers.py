@@ -209,15 +209,17 @@ class LogitechHidppDriver(TargetDriver):
                 devices.append(TargetDeviceInfo(self.config.id, dev_path, name or "Logi Bolt Receiver", "bolt", vid, pid, BOLT_DEVICE_INDICES[0]))
         return devices
 
-    def _import_hid(self):
+    def _import_hid(self) -> Tuple[Optional[object], str]:
         try:
             import hid  # type: ignore[import-not-found]
-            return hid
-        except ImportError:
-            return None
+            if not hasattr(hid, "device"):
+                return None, "incompatible 'hid' (pyhidapi) installed; run 'periph-sync install' to install 'hidapi'"
+            return hid, ""
+        except Exception as exc:
+            return None, f"'hidapi' unavailable ({exc}); run 'periph-sync install' or use --role=signaler"
 
     def _scan_hidapi(self) -> List[TargetDeviceInfo]:
-        hid = self._import_hid()
+        hid, _err = self._import_hid()
         if hid is None:
             return []
         ble_vid, ble_pid = (int(x, 16) for x in self.config.ble_vid_pid.split(":", 1))
@@ -263,9 +265,9 @@ class LogitechHidppDriver(TargetDriver):
         return devs[0], None, "detected, but 0x1814 CHANGE_HOST did not respond"
 
     def _probe_hidapi(self) -> Tuple[Optional[TargetDeviceInfo], Optional[int], str]:
-        hid = self._import_hid()
+        hid, err = self._import_hid()
         if hid is None:
-            return None, None, "optional 'hid' package not installed (use Logi Bolt + 'pip install hid' or --role=signaler)"
+            return None, None, err
         devs = self._scan_hidapi()
         if not devs:
             return None, None, "device not found via hidapi"
@@ -338,8 +340,9 @@ class LogitechHidppDriver(TargetDriver):
             LOG.warning("Cannot switch '%s' to slot %d: %s", self.config.id, target_slot_1based, msg)
             return False
 
-        hid = self._import_hid()
+        hid, err = self._import_hid()
         if hid is None:
+            LOG.warning("Cannot switch '%s': %s", self.config.id, err)
             return False
         handle = hid.device()
         try:

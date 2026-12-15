@@ -45,13 +45,13 @@ On **each** machine, edit `~/.config/periph-sync/config.toml` (`chmod 600`):
   - `periph-sync` installs and runs 100% without `sudo` via `~/Library/LaunchAgents/com.periph-sync.agent.plist`.
   - Keyboard attach/detach detection via `ioreg -r -c IOHIDDevice -l` works without `sudo`.
   - **Outbound target push (`MX Master 3S`) on macOS:**
-    - If macOS grants *Input Monitoring* and allows HID++ writes (most reliable with a **Logi Bolt USB** receiver + `pip3 install --user hid`), `role = "full"` works without `sudo`.
+    - If macOS grants *Input Monitoring* and allows HID++ writes (most reliable with a **Logi Bolt USB** receiver + `periph-sync install`, which installs `hidapi` in `~/.local/lib/periph-sync/.venv`), `role = "full"` works without `sudo`.
     - If corporate MDM/macOS blocks *Input Monitoring* or BLE HID++ writes, set `role = "signaler"` in `[host]` (or run with `--role=signaler`). macOS will still emit signed `connect_push` UDP packets when the trigger attaches so Linux/Windows pushes the target devices, and **no `sudo` is ever required**.
 - **Linux:**
   - Running `periph-sync` as `systemd --user` requires zero `sudo`.
   - **One-time kernel prerequisite:** Linux defaults `/dev/hidraw*` to `0600 root:root`. Without a `udev` `TAG+="uaccess"` rule (`/etc/udev/rules.d/70-logitech-hidraw-uaccess.rules`), non-root user-space processes cannot write HID++ 2.0 reports to `/dev/hidraw*`. On managed Linux hosts where `sudo` is unavailable, Linux can still operate in `role = "signaler"` mode.
 - **Windows:**
-  - Installs as a user-level Scheduled Task (`PeriphSync`) with zero admin rights; optional `pip install --user hid` enables HID++ 2.0 target pushes.
+  - Installs as a user-level Scheduled Task (`PeriphSync`) with zero admin rights; `periph-sync install` bootstraps `hidapi` in `%APPDATA%\periph-sync\.venv` for HID++ 2.0 target pushes.
 
 ---
 
