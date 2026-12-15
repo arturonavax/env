@@ -6,6 +6,8 @@ from __future__ import annotations
 import argparse
 import importlib.util
 import logging
+import os
+import platform
 import sys
 from pathlib import Path
 
@@ -30,7 +32,23 @@ from lib.config import default_config_path, load_config
 from lib.daemon import run_daemon
 from lib.doctor import run_doctor
 from lib.drivers import create_target_controller
-from lib.lifecycle import disable_service, install_service, service_status, uninstall_service
+from lib.lifecycle import (
+    disable_service,
+    install_service,
+    service_status,
+    uninstall_service,
+    venv_python_path,
+)
+
+# On macOS/Windows, automatically re-exec inside user-space hid venv when present
+if (
+    platform.system().lower() in ("darwin", "windows")
+    and os.environ.get("PERIPH_SYNC_VENV_REEXEC") != "1"
+):
+    _vpy = venv_python_path()
+    if _vpy.exists() and Path(sys.executable).resolve() != _vpy.resolve():
+        os.environ["PERIPH_SYNC_VENV_REEXEC"] = "1"
+        os.execv(str(_vpy), [str(_vpy), str(Path(__file__).resolve()), *sys.argv[1:]])
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -60,6 +78,7 @@ def main(argv: list[str] | None = None) -> int:
 
     p_inst = sub.add_parser("install", help="Idempotently install and enable user-space service (no sudo)")
     p_inst.add_argument("--dry-run", action="store_true", help="Print planned actions without applying")
+    p_inst.add_argument("--skip-hid-venv", action="store_true", help="Skip optional 'hid' venv bootstrap on macOS/Windows")
 
     sub.add_parser("disable", help="Stop and disable user-space service without deleting config")
 
@@ -101,7 +120,12 @@ def main(argv: list[str] | None = None) -> int:
         if args.dry_run:
             print(f"Would install user service pointing to {bin_path} (config: {cfg_path}).")
             return 0
-        for act in install_service(bin_path=bin_path, config_template=tmpl if tmpl.exists() else None, config_path=cfg_path):
+        for act in install_service(
+            bin_path=bin_path,
+            config_template=tmpl if tmpl.exists() else None,
+            config_path=cfg_path,
+            setup_hid_venv=not args.skip_hid_venv,
+        ):
             print(f"  [install] {act}")
         return 0
 

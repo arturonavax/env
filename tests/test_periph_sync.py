@@ -260,6 +260,12 @@ class TestUserSpaceLifecycle(unittest.TestCase):
             a2 = install_service(bin_path, tmpl, cfg_path, home=home, os_name="Linux", run_system_cmds=False)
             self.assertEqual(a2, [])
 
+            # Existing 0644 config gets tightened to 0600 automatically
+            cfg_path.chmod(0o644)
+            a3 = install_service(bin_path, tmpl, cfg_path, home=home, os_name="Linux", run_system_cmds=False)
+            self.assertEqual(cfg_path.stat().st_mode & 0o777, 0o600)
+            self.assertTrue(any("0600" in item for item in a3))
+
             # Uninstall preserves config by default
             uninstall_service(purge_config=False, config_path=cfg_path, home=home, os_name="Linux", run_system_cmds=False)
             self.assertTrue(cfg_path.exists())

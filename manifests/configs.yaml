@@ -636,6 +636,7 @@ configurations:
       windows: "~/AppData/Roaming/periph-sync/config.toml"
     os: [linux, darwin, windows]
     strategy: preserve
+    file_mode: "0600"
     skip_capture: true
     backup: true
 
