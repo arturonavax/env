@@ -164,6 +164,15 @@ class PeerTransport:
                 replay_window_sec=self.host_cfg.replay_window_sec,
             )
             if msg is None:
+                # Only whitelisted peer IPs reach this point; notify auth mismatch for doctor diagnostics
+                auth_err = json.dumps(
+                    {"v": 1, "type": "auth_error", "slot": self.host_cfg.slot}
+                ).encode("utf-8")
+                try:
+                    with self._send_lock:
+                        self._sock.sendto(auth_err, addr)
+                except OSError:
+                    pass
                 continue
 
             kind = msg.get("type", "connect_push")
@@ -268,6 +277,47 @@ class PeerTransport:
                 except OSError:
                     continue
         return False
+
+    def probe_peer(self, peer: PeerConfig, timeout_ms: int = 500) -> tuple[str, str]:
+        """Actively probe a peer to distinguish ok vs auth_failed vs unreachable."""
+        if not self._network_enabled:
+            return "skipped", "local shared_secret is weak/placeholder"
+
+        pkt = sign_event(
+            {
+                "v": 1,
+                "type": "ping",
+                "event_id": str(uuid.uuid4()),
+                "source_slot": self.host_cfg.slot,
+                "ts": time.time(),
+            },
+            self.host_cfg.shared_secret,
+        )
+        raw = json.dumps(pkt).encode("utf-8")
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+            s.settimeout(max(0.05, timeout_ms / 1000.0))
+            t0 = time.monotonic()
+            try:
+                s.sendto(raw, (peer.address, peer.port))
+                resp, _ = s.recvfrom(MAX_DATAGRAM_BYTES)
+            except OSError:
+                return "unreachable", f"no response within {timeout_ms}ms (offline, wrong IP, or firewall)"
+
+            rtt_ms = int((time.monotonic() - t0) * 1000)
+            verified = verify_event(
+                resp,
+                self.host_cfg.shared_secret,
+                replay_window_sec=self.host_cfg.replay_window_sec,
+            )
+            if verified and verified.get("type") == "pong":
+                return "ok", f"authenticated ({rtt_ms}ms)"
+            try:
+                raw_json = json.loads(resp.decode("utf-8"))
+                if isinstance(raw_json, dict) and raw_json.get("type") == "auth_error":
+                    return "auth_failed", "reachable, but shared_secret mismatch"
+            except (UnicodeDecodeError, json.JSONDecodeError):
+                pass
+            return "auth_failed", "reachable, but HMAC verification failed (shared_secret mismatch)"
 
 
 class SyncCoordinator:

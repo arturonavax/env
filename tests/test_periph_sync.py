@@ -31,7 +31,7 @@ from lib.hidpp import (  # noqa: E402
     build_set_current_host_frame,
     parse_get_feature_response,
 )
-from lib.lifecycle import install_service, service_status, uninstall_service  # noqa: E402
+from lib.lifecycle import install_service, restart_service, service_status, uninstall_service  # noqa: E402
 from lib.peer import PeerTransport, SyncCoordinator, sign_event, verify_event  # noqa: E402
 
 
@@ -241,6 +241,41 @@ class TestPeerSyncAndSecurity(unittest.TestCase):
         self.assertFalse(pt._network_enabled)
         self.assertFalse(pt.ping_slot(2, timeout_ms=50))
 
+    def test_probe_peer_ok_auth_failed_and_unreachable(self) -> None:
+        drv = FakeTargetDriver(connected=True)
+        targets = MultiTargetController([drv])
+        server_secret = "server-secret-value-at-least-32-chars"
+        wrong_secret = "wrong-secret-value-at-least-32-chars!"
+
+        recv_cfg = HostConfig(slot=1, listen_host="127.0.0.1", listen_port=47915, shared_secret=server_secret)
+        server = PeerTransport(
+            recv_cfg,
+            [PeerConfig(2, "sender", "127.0.0.1", 47916)],
+            on_connect_push=lambda _m: None,
+        )
+        server.start()
+        try:
+            ok_client = PeerTransport(
+                HostConfig(slot=2, listen_host="127.0.0.1", shared_secret=server_secret),
+                [PeerConfig(1, "srv", "127.0.0.1", 47915)],
+                on_connect_push=lambda _m: None,
+            )
+            st_ok, _ = ok_client.probe_peer(PeerConfig(1, "srv", "127.0.0.1", 47915), timeout_ms=200)
+            self.assertEqual(st_ok, "ok")
+
+            bad_client = PeerTransport(
+                HostConfig(slot=2, listen_host="127.0.0.1", shared_secret=wrong_secret),
+                [PeerConfig(1, "srv", "127.0.0.1", 47915)],
+                on_connect_push=lambda _m: None,
+            )
+            st_bad, _ = bad_client.probe_peer(PeerConfig(1, "srv", "127.0.0.1", 47915), timeout_ms=200)
+            self.assertEqual(st_bad, "auth_failed")
+
+            st_unreach, _ = ok_client.probe_peer(PeerConfig(1, "dead", "127.0.0.1", 47919), timeout_ms=80)
+            self.assertEqual(st_unreach, "unreachable")
+        finally:
+            server.stop()
+
 
 class TestUserSpaceLifecycle(unittest.TestCase):
     def test_install_idempotent_and_uninstall_preserve_and_purge(self) -> None:
@@ -273,6 +308,7 @@ class TestUserSpaceLifecycle(unittest.TestCase):
 
             # Uninstall with purge_config removes config too
             install_service(bin_path, tmpl, cfg_path, home=home, os_name="Linux", run_system_cmds=False)
+            self.assertEqual(restart_service(home=home, os_name="Linux", run_system_cmds=False), [])
             uninstall_service(purge_config=True, config_path=cfg_path, home=home, os_name="Linux", run_system_cmds=False)
             self.assertFalse(cfg_path.exists())
 

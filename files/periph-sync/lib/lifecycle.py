@@ -260,6 +260,49 @@ def uninstall_service(
     return actions
 
 
+def restart_service(
+    home: Optional[Path] = None,
+    os_name: Optional[str] = None,
+    run_system_cmds: bool = True,
+) -> List[str]:
+    """Restart user-space service cleanly to reload config.toml (zero sudo)."""
+    actions: List[str] = []
+    home_dir = home or Path.home()
+    system = (os_name or platform.system()).lower()
+
+    if system == "linux" and run_system_cmds and shutil.which("systemctl"):
+        subprocess.run(["systemctl", "--user", "daemon-reload"], check=False)
+        subprocess.run(["systemctl", "--user", "restart", "periph-sync.service"], check=False)
+        actions.append("restarted systemd --user periph-sync.service")
+    elif system == "darwin" and run_system_cmds and shutil.which("launchctl"):
+        uid = os.getuid() if hasattr(os, "getuid") else 501
+        res = subprocess.run(
+            ["launchctl", "kickstart", "-k", f"gui/{uid}/com.periph-sync.agent"],
+            check=False,
+            capture_output=True,
+            text=True,
+        )
+        if res.returncode != 0:
+            plist = _macos_plist_path(home_dir)
+            if plist.exists():
+                subprocess.run(["launchctl", "bootstrap", f"gui/{uid}", str(plist)], check=False)
+                actions.append("bootstrapped user LaunchAgent com.periph-sync.agent")
+        else:
+            actions.append("restarted user LaunchAgent com.periph-sync.agent")
+    elif system == "windows" and run_system_cmds and shutil.which("powershell"):
+        subprocess.run(
+            [
+                "powershell",
+                "-NoProfile",
+                "-Command",
+                'Stop-ScheduledTask -TaskName "PeriphSync" -ErrorAction SilentlyContinue; Start-ScheduledTask -TaskName "PeriphSync"',
+            ],
+            check=False,
+        )
+        actions.append("restarted user Scheduled Task PeriphSync")
+    return actions
+
+
 def service_status(home: Optional[Path] = None, os_name: Optional[str] = None) -> str:
     """Return human-readable user-space service status."""
     home_dir = home or Path.home()

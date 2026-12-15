@@ -13,8 +13,9 @@ periph-sync doctor
 # 2. Install & start user-space background service (systemd --user / launchd / Task Scheduler)
 periph-sync install
 
-# 3. Check service status
+# 3. Check service status or reload config after editing config.toml
 periph-sync status
+periph-sync restart
 ```
 
 ## Disable or Uninstall

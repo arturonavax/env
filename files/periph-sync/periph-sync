@@ -35,6 +35,7 @@ from lib.drivers import create_target_controller
 from lib.lifecycle import (
     disable_service,
     install_service,
+    restart_service,
     service_status,
     uninstall_service,
     venv_python_path,
@@ -73,8 +74,9 @@ def main(argv: list[str] | None = None) -> int:
     p_sw = sub.add_parser("switch", help="Manually push connected target devices to slot 1..3")
     p_sw.add_argument("slot", type=int, choices=[1, 2, 3], help="Target host slot (1..3)")
 
-    sub.add_parser("doctor", help="Diagnose triggers, targets, permissions, and service status")
+    sub.add_parser("doctor", help="Diagnose triggers, targets, peers, permissions, and service status")
     sub.add_parser("status", help="Show user-space service status")
+    sub.add_parser("restart", help="Validate config.toml and restart user-space service")
 
     p_inst = sub.add_parser("install", help="Idempotently install and enable user-space service (no sudo)")
     p_inst.add_argument("--dry-run", action="store_true", help="Print planned actions without applying")
@@ -111,6 +113,12 @@ def main(argv: list[str] | None = None) -> int:
         return run_doctor(cfg, config_path=cfg_path)
 
     if args.command == "status":
+        print(f"periph-sync service: {service_status()}")
+        return 0
+
+    if args.command == "restart":
+        for act in restart_service():
+            print(f"  [restart] {act}")
         print(f"periph-sync service: {service_status()}")
         return 0
 

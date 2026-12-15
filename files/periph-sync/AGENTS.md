@@ -35,7 +35,7 @@ On **each** machine, edit `~/.config/periph-sync/config.toml` (`chmod 600`):
 2. Set `host.listen_host` to that machine's Tailscale/WireGuard or static LAN IP.
 3. Set the **exact same** `host.shared_secret` (`openssl rand -hex 32`) on every machine.
 4. Add `[[peers]]` entries pointing to the other machines' slots and IPs.
-5. Restart the user service (`launchctl kickstart -k gui/$(id -u)/com.periph-sync.agent` on macOS, `systemctl --user restart periph-sync.service` on Linux).
+5. Restart the user service (`periph-sync restart`).
 
 ---
 
@@ -58,8 +58,9 @@ On **each** machine, edit `~/.config/periph-sync/config.toml` (`chmod 600`):
 ## 4. Verification & Lifecycle Commands
 
 ```bash
-periph-sync doctor      # Inspect triggers, targets, config permissions (0600), and secret strength
+periph-sync doctor      # Inspect triggers, targets, peer auth/RTT, config permissions (0600), and secret strength
 periph-sync status      # Check user-space service state
+periph-sync restart     # Validate config.toml and restart user-space service
 periph-sync switch 2    # Manually push connected target devices to slot 2
 periph-sync disable     # Stop and disable service while keeping config.toml
 periph-sync uninstall   # Remove user service (add --purge-config to also delete config.toml)

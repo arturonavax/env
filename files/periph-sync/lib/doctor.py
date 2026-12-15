@@ -9,6 +9,7 @@ from pathlib import Path
 from .config import AppConfig, default_config_path, is_secret_strong
 from .drivers import create_target_controller
 from .lifecycle import service_status
+from .peer import PeerTransport
 from .watcher import create_peripheral_watcher
 
 
@@ -31,6 +32,14 @@ def run_doctor(cfg: AppConfig, config_path: Path | None = None) -> int:
             print(f"Security:     config permissions OK ({oct(mode)})")
     if cfg.peers and not is_secret_strong(cfg.host.shared_secret):
         print("Security:     WARNING weak/placeholder shared_secret with peers configured; set 'openssl rand -hex 32'")
+
+    if not cfg.peers:
+        print("Peers:        none configured (standalone mode)")
+    else:
+        pt = PeerTransport(cfg.host, cfg.peers, on_connect_push=lambda _m: None)
+        for peer in cfg.peers:
+            status, detail = pt.probe_peer(peer, timeout_ms=500)
+            print(f"Peer [{peer.name} slot={peer.slot}]: {status.upper()} ({detail})")
 
     watcher = create_peripheral_watcher(cfg.triggers)
     ev = watcher.detect_current()
