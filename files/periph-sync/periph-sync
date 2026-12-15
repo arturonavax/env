@@ -46,7 +46,7 @@ if (
     and os.environ.get("PERIPH_SYNC_VENV_REEXEC") != "1"
 ):
     _vpy = venv_python_path()
-    if _vpy.exists() and Path(sys.executable).resolve() != _vpy.resolve():
+    if _vpy.exists() and Path(sys.prefix).resolve() != _vpy.parent.parent.resolve():
         os.environ["PERIPH_SYNC_VENV_REEXEC"] = "1"
         os.execv(str(_vpy), [str(_vpy), str(Path(__file__).resolve()), *sys.argv[1:]])
 
