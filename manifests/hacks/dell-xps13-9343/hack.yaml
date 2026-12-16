@@ -16,12 +16,19 @@ match:
 backup_paths: []
 steps:
   - id: apply-xps13-wifi-driver
-    name: Ensure broadcom-sta-dkms and wl module are active
+    name: Ensure broadcom-sta-dkms, wl mesh tuning, and roaming watchdog
     description: >-
       Installs broadcom-sta-dkms and dkms if missing, unloads conflicting bcma,
-      loads the wl kernel module, and restarts NetworkManager to bind wireless interfaces.
+      disables wl MPC (nompc=1) and PCIe runtime PM, disables NetworkManager Wi-Fi
+      powersave and scan MAC randomization, and installs the bcm4352-mesh-roam
+      systemd watchdog to enable seamless mesh AP roaming.
     script: apply_wifi_hack.sh
-    touches: []
+    touches:
+      - "/etc/modprobe.d/wl-bcm4352.conf"
+      - "/etc/udev/rules.d/50-bcm4352-wifi-power.rules"
+      - "/etc/NetworkManager/conf.d/99-bcm4352-wifi-mesh.conf"
+      - "/usr/local/sbin/bcm4352-mesh-roam"
+      - "/etc/systemd/system/bcm4352-mesh-roam.service"
     privileged: true
   - id: apply-xps13-bluetooth-driver
     name: Install BCM20702A1 Bluetooth firmware & btusb/udev power rules
