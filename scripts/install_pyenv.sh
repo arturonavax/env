@@ -1,55 +1,47 @@
 #!/usr/bin/env bash
-# ==============================================================================
-# install_pyenv.sh
-# Resilient pyenv installer and working tree repair script for Linux and macOS.
-# Part of arturonavax/env development environment.
-# ==============================================================================
-
+# Install pyenv and its companion plugins without replacing existing environments.
 set -euo pipefail
 
-PYENV_ROOT="${HOME}/.pyenv"
-BIN_DIR="${HOME}/.local/bin"
+root="${HOME:?}/.pyenv"
+bin="$HOME/.local/bin"
+target="$root/bin/pyenv"
+mkdir -p "$bin"
 
-mkdir -p "${BIN_DIR}"
-
-if [ -d "${PYENV_ROOT}" ]; then
-	if [ -x "${PYENV_ROOT}/bin/pyenv" ]; then
-		echo "✓ pyenv already present at ${PYENV_ROOT}/bin/pyenv"
-		ln -sf "${PYENV_ROOT}/bin/pyenv" "${BIN_DIR}/pyenv"
-		exit 0
-	fi
-
-	# If git repo exists, attempt to restore missing files
-	if [ -d "${PYENV_ROOT}/.git" ]; then
-		echo "Attempting to restore pyenv git working tree..."
-		git -C "${PYENV_ROOT}" reset --hard HEAD 2>/dev/null || true
-		git -C "${PYENV_ROOT}" checkout -f master 2>/dev/null || true
-		if [ -x "${PYENV_ROOT}/bin/pyenv" ]; then
-			echo "✓ pyenv restored successfully at ${PYENV_ROOT}/bin/pyenv"
-			ln -sf "${PYENV_ROOT}/bin/pyenv" "${BIN_DIR}/pyenv"
-			exit 0
-		fi
-	fi
-
-	# pyenv.run hard-fails if ~/.pyenv exists; clean up broken/incomplete directory
-	echo "Removing incomplete or corrupted pyenv directory at ${PYENV_ROOT}..."
-	rm -rf "${PYENV_ROOT}"
+if [[ -e $bin/pyenv || -L $bin/pyenv ]]; then
+    if [[ ! -L $bin/pyenv || $(readlink "$bin/pyenv") != "$target" ]]; then
+        echo "Refusing to replace an unrelated $bin/pyenv" >&2
+        exit 1
+    fi
 fi
 
-echo "Installing pyenv via official installer..."
-if command -v curl >/dev/null 2>&1; then
-	curl -fsSL https://pyenv.run | bash
-elif command -v wget >/dev/null 2>&1; then
-	wget -qO- https://pyenv.run | bash
-else
-	echo "Error: Neither curl nor wget is available." >&2
-	exit 1
-fi
+checkout() {
+    local repo=$1 revision=$2 dest=$3
+    git init -q "$dest"
+    git -C "$dest" remote add origin "https://github.com/pyenv/$repo.git"
+    git -C "$dest" -c http.lowSpeedLimit=1 -c http.lowSpeedTime=30 \
+        fetch -q --no-tags --depth=1 origin "$revision"
+    [[ $(git -C "$dest" rev-parse FETCH_HEAD) == "$revision" ]]
+    git -C "$dest" checkout -q -b master "$revision"
+}
 
-if [ -x "${PYENV_ROOT}/bin/pyenv" ]; then
-	ln -sf "${PYENV_ROOT}/bin/pyenv" "${BIN_DIR}/pyenv"
-	echo "✓ pyenv installed successfully to ${PYENV_ROOT}/bin/pyenv"
-else
-	echo "Error: pyenv binary not found at ${PYENV_ROOT}/bin/pyenv after install" >&2
-	exit 1
+if [[ ! -x $target ]]; then
+    if [[ -e $root || -L $root ]]; then
+        echo "Incomplete $root. Back up your Python versions and repair the directory before retrying." >&2
+        exit 1
+    fi
+    export GIT_TERMINAL_PROMPT=0
+    stage=$(mktemp -d "$HOME/.pyenv-install.XXXXXXXX")
+    trap 'rm -rf -- "$stage"' EXIT
+    # pyenv v2.8.15 and pinned companion revisions.
+    checkout pyenv 03ffc48ef3cd33808899773df586f3cc7f74470a "$stage/pyenv"
+    checkout pyenv-doctor bad83e51e1409665de6cb37537cfc1e02e154bec "$stage/pyenv/plugins/pyenv-doctor"
+    checkout pyenv-update 4c536d76f9fe1a2a7f528b2aa1f609d7e64b2a28 "$stage/pyenv/plugins/pyenv-update"
+    checkout pyenv-virtualenv 7d821a62d6eeae21a451141c41898be1ed4ed147 "$stage/pyenv/plugins/pyenv-virtualenv"
+    [[ -x $stage/pyenv/bin/pyenv ]]
+    mv -n "$stage/pyenv" "$root"
+    [[ -x $target ]]
 fi
+if [[ ! -L $bin/pyenv ]]; then
+    ln -s "$target" "$bin/pyenv"
+fi
+echo "pyenv ready at $target"

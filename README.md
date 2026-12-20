@@ -39,6 +39,19 @@ anx apply --profile developer
 anx sync
 ```
 
+### Restricted hosts
+
+Use `anx plan --no-sudo --profile developer` to inspect a plan without
+changing packages. Run `anx wizard --no-sudo` in an interactive terminal
+to choose tools. Review skipped dependencies before applying.
+
+The [XPS 13 9343 display workaround](manifests/hacks/xps9343-xfce-display/README.md)
+is optional and runs as the desktop user. It changes only AC display timers.
+
+On Linux, the pyenv installer preserves existing Python environments.
+Fresh installations use Git revisions pinned in `scripts/install_pyenv.sh`.
+Run `bash tests/install_pyenv.sh` to check failure handling without network access.
+
 ### Optional: hledger
 
 `anx install hledger` installs `hledger`, `hledger-ui`, and `hledger-web` into the ANX user bin directory using [Eget](https://github.com/zyedidia/eget). ANX uses Homebrew on macOS, Chocolatey on Windows, and Homebrew or the SHA-256-checked Eget bootstrap on Linux.
@@ -71,3 +84,11 @@ It runs as your UID/GID in the container and keeps writes in its temporary files
 ## Public Repository Policy
 
 This repository is public and must contain **zero private, sensitive, or personal data** (no credentials, API tokens, personal emails, private hostnames, or local machine paths).
+
+## Environment version
+
+`VERSION` records the configuration release independently of the engine.
+`anx version` shows both numbers for the selected checkout. Use
+`anx update && anx upgrade` to refresh the checkout and then reconcile
+the active profile. `anx update --check` is intended for automation and
+returns a nonzero status when changes are pending.

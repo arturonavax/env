@@ -1,0 +1,21 @@
+id: xps9343-xfce-display
+name: Keep the XPS 13 9343 display responsive on AC
+category: workstation
+description: Disable X11 display standby and power-off timers on AC while preserving Xfce locking and battery settings.
+safe_by_opt_in: true
+match:
+  os: [linux]
+  distros: [ubuntu]
+  desktop_env: [xfce, xubuntu]
+  display_server: [x11]
+  dmi_vendor: Dell
+  dmi_product: XPS 13 9343
+backup_paths:
+  - "~/.config/xfce4/xfconf/xfce-perchannel-xml/xfce4-power-manager.xml"
+steps:
+  - id: disable-ac-display-sleep
+    name: Disable display standby and power-off on AC
+    script: apply.sh
+    touches:
+      - "~/.config/xfce4/xfconf/xfce-perchannel-xml/xfce4-power-manager.xml"
+    privileged: false
