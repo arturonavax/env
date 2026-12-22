@@ -70,8 +70,8 @@ hacks:
         description: >-
           Installs broadcom-sta-dkms and dkms if missing, unloads conflicting bcma,
           disables wl MPC (nompc=1) and PCIe runtime PM, disables NetworkManager Wi-Fi
-          powersave and scan MAC randomization, and installs the bcm4352-mesh-roam
-          systemd watchdog to enable seamless mesh AP roaming.
+          powersave and scan MAC randomization, installs the hardened bcm4352-mesh-roam
+          systemd watchdog, and adds an S3 suspend/resume hook to reload wl cleanly.
         script: manifests/hacks/dell-xps13-9343/apply_wifi_hack.sh
         touches:
           - "/etc/modprobe.d/wl-bcm4352.conf"
@@ -79,6 +79,7 @@ hacks:
           - "/etc/NetworkManager/conf.d/99-bcm4352-wifi-mesh.conf"
           - "/usr/local/sbin/bcm4352-mesh-roam"
           - "/etc/systemd/system/bcm4352-mesh-roam.service"
+          - "/etc/systemd/system-sleep/50-bcm4352-wl-resume.sh"
         privileged: true
       - id: apply-xps13-bluetooth-driver
         name: Install BCM20702A1 Bluetooth firmware & btusb/udev power rules

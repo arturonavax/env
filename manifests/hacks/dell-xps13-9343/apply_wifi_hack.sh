@@ -105,12 +105,13 @@ fi
 
 # 7. Load or reload the proprietary 'wl' module with nompc=1
 MODULE_LOADED_FRESH=0
-CURRENT_NOMPC="$(cat /sys/module/wl/parameters/nompc 2>/dev/null || true)"
+NOMPC_PARAM="/sys/module/wl/parameters/nompc"
+CURRENT_NOMPC="$(cat "$NOMPC_PARAM" 2>/dev/null || true)"
 if ! lsmod | grep -q "^wl "; then
     echo "    --> Loading Broadcom 'wl' kernel module (nompc=1)..."
     $SUDO modprobe wl nompc=1
     MODULE_LOADED_FRESH=1
-elif [ "$MODPROBE_UPDATED" = "1" ] || [ "$CURRENT_NOMPC" != "1" ]; then
+elif [ "$MODPROBE_UPDATED" = "1" ] || ( [ -r "$NOMPC_PARAM" ] && [ "$CURRENT_NOMPC" != "1" ] ); then
     echo "    --> Reloading Broadcom 'wl' kernel module to apply nompc=1..."
     if $SUDO modprobe -r wl 2>/dev/null; then
         $SUDO modprobe wl nompc=1
@@ -130,7 +131,9 @@ read -r -d '' ROAM_SCRIPT_CONTENT << 'EOF' || true
 set -u
 
 POLL_INTERVAL=10
-FALLBACK_SCAN_INTERVAL=45
+FALLBACK_SCAN_INTERVAL=120
+BACKOFF_SCAN_INTERVAL=300
+MAX_EMPTY_RSSI_SCANS=2
 ROAM_THRESHOLD_DBM=-67
 MIN_CANDIDATE_DBM=-75
 HYSTERESIS_DBM=12
@@ -139,6 +142,15 @@ COOLDOWN_SEC=30
 
 LAST_ROAM_TS=0
 LAST_FALLBACK_SCAN_TS=0
+EMPTY_RSSI_SCANS=0
+
+run_wpa_cli() {
+    if command -v timeout >/dev/null 2>&1; then
+        timeout 5 wpa_cli "$@"
+    else
+        wpa_cli "$@"
+    fi
+}
 
 find_wl_iface() {
     local drv_link
@@ -157,7 +169,7 @@ get_current_rssi() {
     local rssi=""
     local signal=""
 
-    rssi="$(wpa_cli -i "$iface" signal_poll 2>/dev/null | awk -F= '/^RSSI=/{print $2; exit}' || true)"
+    rssi="$(run_wpa_cli -i "$iface" signal_poll 2>/dev/null | awk -F= '/^RSSI=/{print $2; exit}' || true)"
     if [[ "$rssi" =~ ^-[0-9]+$ ]] && [ "$rssi" -ge -100 ] && [ "$rssi" -le -10 ]; then
         echo "$rssi"
         return 0
@@ -182,7 +194,7 @@ while true; do
         continue
     fi
 
-    STATUS="$(wpa_cli -i "$IFACE" status 2>/dev/null || true)"
+    STATUS="$(run_wpa_cli -i "$IFACE" status 2>/dev/null || true)"
     WPA_STATE="$(printf '%s\n' "$STATUS" | awk -F= '/^wpa_state=/{print $2; exit}')"
     CUR_SSID="$(printf '%s\n' "$STATUS" | awk -F= '/^ssid=/{sub(/^ssid=/,""); print; exit}')"
     CUR_BSSID="$(printf '%s\n' "$STATUS" | awk -F= '/^bssid=/{print tolower($2); exit}')"
@@ -197,16 +209,24 @@ while true; do
     CUR_RSSI="$(get_current_rssi "$IFACE" || true)"
 
     if [ -z "$CUR_RSSI" ]; then
-        if [ $((NOW - LAST_FALLBACK_SCAN_TS)) -ge "$FALLBACK_SCAN_INTERVAL" ]; then
-            wpa_cli -i "$IFACE" scan >/dev/null 2>&1 || true
+        if [ "$EMPTY_RSSI_SCANS" -lt "$MAX_EMPTY_RSSI_SCANS" ]; then
+            SCAN_INTERVAL="$FALLBACK_SCAN_INTERVAL"
+        else
+            SCAN_INTERVAL="$BACKOFF_SCAN_INTERVAL"
+        fi
+        if [ $((NOW - LAST_FALLBACK_SCAN_TS)) -ge "$SCAN_INTERVAL" ]; then
+            run_wpa_cli -i "$IFACE" scan >/dev/null 2>&1 || true
             LAST_FALLBACK_SCAN_TS="$NOW"
+            EMPTY_RSSI_SCANS=$((EMPTY_RSSI_SCANS + 1))
         fi
         sleep "$POLL_INTERVAL"
         continue
     fi
 
+    EMPTY_RSSI_SCANS=0
+
     if [ "$CUR_RSSI" -lt "$ROAM_THRESHOLD_DBM" ] && [ $((NOW - LAST_ROAM_TS)) -ge "$COOLDOWN_SEC" ]; then
-        wpa_cli -i "$IFACE" scan >/dev/null 2>&1 || true
+        run_wpa_cli -i "$IFACE" scan >/dev/null 2>&1 || true
         sleep 3
         LAST_FALLBACK_SCAN_TS="$(date +%s)"
 
@@ -217,7 +237,7 @@ while true; do
             CUR_SCORE="$CUR_RSSI"
         fi
 
-        BEST_CANDIDATE="$(wpa_cli -i "$IFACE" scan_results 2>/dev/null | awk -F'\t' \
+        BEST_CANDIDATE="$(run_wpa_cli -i "$IFACE" scan_results 2>/dev/null | awk -F'\t' \
             -v cur_ssid="$CUR_SSID" \
             -v cur_bssid="$CUR_BSSID" \
             -v cur_score="$CUR_SCORE" \
@@ -251,14 +271,14 @@ while true; do
             BEST_RSSI="$(printf '%s' "$BEST_CANDIDATE" | awk '{print $2}')"
             BEST_FREQ="$(printf '%s' "$BEST_CANDIDATE" | awk '{print $3}')"
 
-            ROAM_OUT="$(wpa_cli -i "$IFACE" roam "$BEST_BSSID" 2>/dev/null || true)"
+            ROAM_OUT="$(run_wpa_cli -i "$IFACE" roam "$BEST_BSSID" 2>/dev/null || true)"
             if [ "$ROAM_OUT" = "OK" ]; then
                 logger -t bcm4352-mesh-roam "Roamed $IFACE from $CUR_BSSID (${CUR_RSSI} dBm) to $BEST_BSSID (${BEST_RSSI} dBm, ${BEST_FREQ} MHz)"
                 LAST_ROAM_TS="$(date +%s)"
             else
                 logger -t bcm4352-mesh-roam "Roam to $BEST_BSSID failed ($ROAM_OUT) at ${CUR_RSSI} dBm"
                 if [ "$CUR_RSSI" -le -78 ]; then
-                    wpa_cli -i "$IFACE" reassociate >/dev/null 2>&1 || true
+                    run_wpa_cli -i "$IFACE" reassociate >/dev/null 2>&1 || true
                     LAST_ROAM_TS="$(date +%s)"
                 fi
             fi
@@ -300,6 +320,29 @@ if [ "$ROAM_UPDATED" = "1" ]; then
     $SUDO systemctl restart bcm4352-mesh-roam.service
 elif ! systemctl is-active --quiet bcm4352-mesh-roam.service 2>/dev/null; then
     $SUDO systemctl enable --now bcm4352-mesh-roam.service
+fi
+
+# 8b. Install S3 suspend/resume hook to cleanly reload Broadcom 'wl' across sleep
+SLEEP_HOOK="/etc/systemd/system-sleep/50-bcm4352-wl-resume.sh"
+read -r -d '' SLEEP_HOOK_CONTENT << 'EOF' || true
+#!/bin/sh
+# Cleanly pause watchdog and unload/reload Broadcom 'wl' across S3 suspend
+# to prevent post-resume ERROR @wl_notify_scan_status and silent link/kernel stalls.
+case "$1" in
+    pre)
+        systemctl stop bcm4352-mesh-roam.service 2>/dev/null || true
+        modprobe -r wl 2>/dev/null || true
+        ;;
+    post)
+        modprobe wl 2>/dev/null || true
+        sleep 2
+        systemctl start bcm4352-mesh-roam.service 2>/dev/null || true
+        ;;
+esac
+EOF
+
+if [ "$(sync_privileged_file "$SLEEP_HOOK" 755 "$SLEEP_HOOK_CONTENT")" = "changed" ]; then
+    echo "    ✓ Installed $SLEEP_HOOK"
 fi
 
 # 9. Restart NetworkManager only if newly loaded, config changed, or wireless interface is missing
